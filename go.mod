@@ -28,3 +28,5 @@ require (
 )
 
 replace github.com/yggdrasil-network/yggdrasil-go => github.com/DrewCyber/yggdrasil-go v0.5.15-0.20261217162253-2610e7417cfa
+
+replace github.com/yggdrasil-network/yggstack => github.com/DrewCyber/yggstack v0.0.0-20261217172524-6c97fd7c42d7

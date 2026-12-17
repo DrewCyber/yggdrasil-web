@@ -1,11 +1,13 @@
 // Hosts the Go WASM node and exposes it to the page over postMessage.
 //
 // Incoming:  { id, method, args }  -> a call of globalThis.yggdrasil[method]
-// Outgoing:  { id, result } | { id, error } | { type: "log" | "ready" | "exit" }
+// Outgoing:  { id, result } | { id, error } | { type: "log" | "event" | "ready" | "exit" }
 
 self.importScripts("wasm_exec.js");
 
 self.yggdrasilLog = (level, line) => self.postMessage({ type: "log", level, line });
+// Reports that the node sends while a call is pending, such as ping probes.
+self.yggdrasilEvent = (event) => self.postMessage({ type: "event", event: JSON.parse(event) });
 self.yggdrasilReady = () => self.postMessage({ type: "ready" });
 
 self.onmessage = async (event) => {

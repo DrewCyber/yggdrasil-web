@@ -2,12 +2,12 @@
 
 // Package browser exposes the node to the worker script as globalThis.yggdrasil,
 // an object whose methods return promises of JSON strings. Log lines leave
-// through globalThis.yggdrasilLog(level, line), and globalThis.yggdrasilReady()
-// is called as soon as the methods are in place.
+// through globalThis.yggdrasilLog(level, line), asynchronous events as JSON
+// through globalThis.yggdrasilEvent(event), and globalThis.yggdrasilReady() is
+// called as soon as the methods are in place.
 package browser
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,8 +18,6 @@ import (
 	"github.com/drewcyber/yggdrasil-web/internal/node"
 )
 
-const echoTimeout = 30 * time.Second
-
 var (
 	mu      sync.Mutex
 	current *node.Node
@@ -29,7 +27,7 @@ var (
 func Install(version, upstreamVersion string) {
 	api := js.Global().Get("Object").New()
 	bind := func(name string, fn func(args []js.Value) (any, error)) {
-		api.Set(name, promise(fn))
+		api.Set(name, promise(func(args []js.Value, done func(any, error)) { done(fn(args)) }))
 	}
 
 	bind("version", func([]js.Value) (any, error) {
@@ -40,7 +38,9 @@ func Install(version, upstreamVersion string) {
 	bind("status", status)
 	bind("addPeer", peerAction("add"))
 	bind("removePeer", peerAction("remove"))
-	bind("echo", echo)
+	bind("pingStop", pingStop)
+	// ping settles only once its session has ended.
+	api.Set("ping", promise(ping))
 
 	js.Global().Set("yggdrasil", api)
 	if ready := js.Global().Get("yggdrasilReady"); ready.Type() == js.TypeFunction {
@@ -124,25 +124,55 @@ func peerAction(action string) func([]js.Value) (any, error) {
 	}
 }
 
-func echo(args []js.Value) (any, error) {
+// ping starts a ping session and settles with a node.PingSummary once the
+// session has ended. Every probe reaches the page first, as a "ping" event.
+// count is the number of probes, zero meaning until pingStop; the timeouts
+// are in milliseconds and zero picks the defaults.
+func ping(args []js.Value, done func(any, error)) {
 	var in struct {
-		Address string `json:"address"`
-		Payload string `json:"payload"`
+		Address    string `json:"address"`
+		Count      int    `json:"count"`
+		TimeoutMs  int    `json:"timeoutMs"`
+		IntervalMs int    `json:"intervalMs"`
 	}
 	if err := decode(args, &in); err != nil {
-		return nil, err
+		done(nil, err)
+		return
 	}
+	n := running()
+	if n == nil {
+		done(nil, errors.New("the node is not running"))
+		return
+	}
+	opts := node.PingOptions{
+		Count:    in.Count,
+		Timeout:  time.Duration(in.TimeoutMs) * time.Millisecond,
+		Interval: time.Duration(in.IntervalMs) * time.Millisecond,
+	}
+	events := make(chan node.PingEvent, 16)
+	if err := n.StartPing(in.Address, opts, func(event node.PingEvent) { events <- event }); err != nil {
+		done(nil, err)
+		return
+	}
+
+	var summary node.PingSummary
+	for event := range events {
+		emit("ping", event)
+		summary.Add(event)
+		if event.Done {
+			break
+		}
+	}
+	done(summary, nil)
+}
+
+func pingStop([]js.Value) (any, error) {
 	n := running()
 	if n == nil {
 		return nil, errors.New("the node is not running")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), echoTimeout)
-	defer cancel()
-	rtt, err := n.Echo(ctx, in.Address, in.Payload)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]float64{"rttMs": float64(rtt.Microseconds()) / 1000}, nil
+	n.StopPing()
+	return true, nil
 }
 
 func running() *node.Node {
@@ -157,13 +187,31 @@ func logLine(level, line string) {
 	}
 }
 
-// promise runs fn off the JS call stack and settles a promise with its JSON
-// encoded result, so that slow calls do not block the event loop.
-func promise(fn func(args []js.Value) (any, error)) js.Func {
+// event is an asynchronous report to the page; Type tells the kinds apart.
+type event struct {
+	Type string `json:"type"`
+	Data any    `json:"data"`
+}
+
+func emit(kind string, data any) {
+	fn := js.Global().Get("yggdrasilEvent")
+	if fn.Type() != js.TypeFunction {
+		return
+	}
+	raw, err := json.Marshal(event{Type: kind, Data: data})
+	if err != nil {
+		return
+	}
+	fn.Invoke(string(raw))
+}
+
+// promise returns a function for the API: it runs fn off the JS call stack,
+// so that slow calls do not block the event loop, and returns a promise that
+// fn settles with a JSON encoded result through done.
+func promise(fn func(args []js.Value, done func(any, error))) js.Func {
 	return js.FuncOf(func(this js.Value, args []js.Value) any {
 		settle := js.FuncOf(func(this js.Value, promiseArgs []js.Value) any {
-			go func() {
-				value, err := fn(args)
+			go fn(args, func(value any, err error) {
 				if err == nil {
 					var raw []byte
 					if raw, err = json.Marshal(value); err == nil {
@@ -172,7 +220,7 @@ func promise(fn func(args []js.Value) (any, error)) js.Func {
 					}
 				}
 				promiseArgs[1].Invoke(js.Global().Get("Error").New(err.Error()))
-			}()
+			})
 			return nil
 		})
 		defer settle.Release()

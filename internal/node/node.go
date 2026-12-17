@@ -4,12 +4,10 @@
 package node
 
 import (
-	"context"
 	"crypto/ed25519"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net"
 	"net/url"
@@ -17,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yggdrasil-network/yggdrasil-go/src/address"
 	"github.com/yggdrasil-network/yggdrasil-go/src/core"
 	"github.com/yggdrasil-network/yggstack/src/netstack"
 )
@@ -44,8 +43,11 @@ type Node struct {
 	key   ed25519.PrivateKey
 	start time.Time
 
+	// mu guards closed and ping, and keeps Stop from racing StartPing: a
+	// session must not start on a stack that is being closed.
 	mu     sync.Mutex
 	closed bool
+	ping   *pingSession
 }
 
 // New starts a node. Call Stop to shut it down.
@@ -123,6 +125,7 @@ type Peer struct {
 	Up        bool     `json:"up"`
 	Inbound   bool     `json:"inbound"`
 	PublicKey string   `json:"publicKey,omitempty"`
+	Address   string   `json:"address,omitempty"` // Yggdrasil address of the peer node
 	Coords    []uint64 `json:"coords,omitempty"`
 	RXBytes   uint64   `json:"rxBytes"`
 	TXBytes   uint64   `json:"txBytes"`
@@ -167,6 +170,10 @@ func (n *Node) Status() Status {
 			RXBytes:   p.RXBytes,
 			TXBytes:   p.TXBytes,
 			LatencyMS: float64(p.Latency.Microseconds()) / 1000,
+		}
+		if len(p.Key) == ed25519.PublicKeySize {
+			addr := address.AddrForKey(ed25519.PublicKey(p.Key))
+			peer.Address = net.IP(addr[:]).String()
 		}
 		if p.Up {
 			peer.Uptime = p.Uptime.Round(time.Second).String()
@@ -216,35 +223,8 @@ func (n *Node) ListenTCP(address string) (net.Listener, error) {
 	return n.stack.ListenTCP(addr)
 }
 
-// Echo connects to address, sends payload and waits for the same bytes back.
-// It is a diagnostic: it proves TCP end-to-end over Yggdrasil.
-func (n *Node) Echo(ctx context.Context, address, payload string) (time.Duration, error) {
-	if _, err := parseTCPAddress(address); err != nil {
-		return 0, err
-	}
-	start := time.Now()
-	conn, err := n.stack.DialContext(ctx, "tcp", address)
-	if err != nil {
-		return 0, fmt.Errorf("dial: %w", err)
-	}
-	defer conn.Close()
-	if deadline, ok := ctx.Deadline(); ok {
-		_ = conn.SetDeadline(deadline)
-	}
-	if _, err := io.WriteString(conn, payload); err != nil {
-		return 0, fmt.Errorf("send: %w", err)
-	}
-	reply := make([]byte, len(payload))
-	if _, err := io.ReadFull(conn, reply); err != nil {
-		return 0, fmt.Errorf("receive: %w", err)
-	}
-	if string(reply) != payload {
-		return 0, fmt.Errorf("reply mismatch: %q", reply)
-	}
-	return time.Since(start), nil
-}
-
-// Stop closes the network stack and the router. It is safe to call twice.
+// Stop ends a ping session if one runs, then closes the network stack and the
+// router. It is safe to call twice.
 func (n *Node) Stop() error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -252,6 +232,7 @@ func (n *Node) Stop() error {
 		return nil
 	}
 	n.closed = true
+	n.stopPingLocked()
 	n.stack.Close()
 	n.core.Stop()
 	return nil

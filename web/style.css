@@ -91,6 +91,10 @@ form.inline input {
   flex: 1 1 14rem;
 }
 
+form.inline input[type="number"] {
+  flex: 0 0 6rem;
+}
+
 button,
 input {
   font: inherit;
@@ -158,9 +162,24 @@ th {
   font-weight: 500;
 }
 
-pre#log {
-  height: 16rem;
-  overflow: auto;
+/* Addresses are long and unbreakable; on a narrow screen they wrap rather
+   than push the table off the page. */
+td code {
+  overflow-wrap: anywhere;
+}
+
+/* Narrower than the table's minimum width, the card scrolls sideways. */
+.tableWrap {
+  overflow-x: auto;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+pre.term {
   margin: 0;
   padding: 0.6rem 0.8rem;
   background: #0e1013;
@@ -169,4 +188,15 @@ pre#log {
   font: 12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+pre#pingOut {
+  min-height: 6rem;
+  max-height: 16rem;
+  overflow: auto;
+}
+
+pre#log {
+  height: 16rem;
+  overflow: auto;
 }

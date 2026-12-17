@@ -5,9 +5,9 @@ A [Yggdrasil](https://yggdrasil-network.github.io/) node that runs in the browse
 stack (gVisor netstack, as in [yggstack](https://github.com/yggdrasil-network/yggstack))
 in place of a TUN device. No install, no privileges; it is a static site.
 
-**Status: spike.** The node starts, keeps an identity, peers over WebSocket and
-carries TCP over Yggdrasil. Port forwarding and exposure through websocat are the
-next step and are not here yet.
+**Status: spike.** The node starts, keeps an identity, peers over WebSocket,
+pings other nodes and carries TCP over Yggdrasil. Port forwarding and exposure
+through websocat are the next step and are not here yet.
 
 ## What it does
 
@@ -15,15 +15,19 @@ next step and are not here yet.
   (`internal/browser`).
 - Keeps the node key and the peer list in `localStorage`.
 - Peers over `ws://` and `wss://`, the only transports a browser can open.
+- Pings Yggdrasil addresses with ICMPv6 echo requests, one line per probe and a
+  summary at the end. The first probe to an address the node has not talked to
+  yet usually times out while the route to it is found. Each connected peer
+  shows the Yggdrasil address derived from its key, with a **Ping** button.
 - Serves TCP from the node's Yggdrasil address and dials other nodes through the
-  network stack; the page has a TCP echo test to prove the path end to end.
-- `cmd/testpeer` is a native peer with a WebSocket listener and an echo service
+  network stack. The page has no TCP feature yet; the native tests cover it.
+- `cmd/testpeer` is a native peer with a WebSocket listener that answers pings,
   for exercising the browser build.
 
 ## Try it locally
 
 ```sh
-make test        # native tests, including a two-node echo over a WebSocket link
+make test        # native tests: two nodes linked over WebSocket exchange pings and TCP
 make testpeer    # native peer for the browser node
 make serve       # builds the site and serves it on http://127.0.0.1:8080
 ```
@@ -32,8 +36,9 @@ make serve       # builds the site and serves it on http://127.0.0.1:8080
 ./build/testpeer -listen 'ws://127.0.0.1:9001?origin=*'
 ```
 
-Open http://127.0.0.1:8080, press **Start**, add `ws://127.0.0.1:9001` as a peer
-and send the echo test to the `[200:…]:8080` address that `testpeer` printed.
+Open http://127.0.0.1:8080, press **Start** and add `ws://127.0.0.1:9001` as a
+peer. Once it is up, **Ping** next to it sends four probes to the `200:…`
+address that `testpeer` printed.
 
 ## Peering from an https page
 
@@ -59,19 +64,24 @@ the `ygg-ws` subprotocol, which yggdrasil-go and Yggdrasil-ng both do.
 
 ## Staying current with upstream
 
-The router core is upstream `yggdrasil-go` plus one commit that lets it dial
-WebSocket links from a browser. That commit lives on the `web` branch of
-[DrewCyber/yggdrasil-go](https://github.com/DrewCyber/yggdrasil-go), and `go.mod`
-pins it with a `replace` directive. Nothing else in this repository depends on
-the fork.
+Two commits stand between this repository and upstream. Each is the whole of
+the `web` branch of a fork, pinned with a `replace` directive in `go.mod`, and
+nothing else from either fork is used:
 
-To pick up a new upstream release:
+- [DrewCyber/yggdrasil-go](https://github.com/DrewCyber/yggdrasil-go) `web`:
+  upstream `v0.5.15` plus a commit that lets the router dial WebSocket links
+  from a browser.
+- [DrewCyber/yggstack](https://github.com/DrewCyber/yggstack) `web`: upstream
+  `develop` plus a commit that adds `RunPing` to `src/netstack`, the ICMPv6
+  ping. The file is the one from that fork's `develop` branch.
 
-1. In the fork, rebase `web` onto the release tag and push it.
+To pick up new upstream commits:
+
+1. In each fork, rebase `web` onto them and push it.
 2. Here, run `make update-fork`, then `make test` and `make build`.
 
 `yggstack` is used only for `src/netstack`; its tags carry no `v` prefix, so the
-pin is a pseudo-version of its `develop` branch.
+pin is a pseudo-version.
 
 ## Layout
 

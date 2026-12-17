@@ -1,18 +1,19 @@
-# The router core comes from the `web` branch of the yggdrasil-go fork, pinned
-# by the replace directive in go.mod: upstream plus a js/wasm dialer for ws and
-# wss links. Rebase that branch on new upstream releases, push, then run
-# `make update-fork` here.
+# Both patches stand between this repository and upstream, each as the `web`
+# branch of a fork, pinned by a replace directive in go.mod: yggdrasil-go dials
+# WebSocket links through the browser API on js/wasm, and yggstack answers
+# RunPing for the ICMP ping. Each branch is upstream plus that one commit.
+# Rebase a branch on new upstream commits, push, then run `make update-fork`.
 #
 #   make build        static site in build/web (the GitHub Pages artifact)
-#   make test         native tests, including a two-node echo over a WebSocket link
+#   make test         native tests: two nodes linked over WebSocket exchange pings and TCP
 #   make testpeer     native peer for exercising the browser build
 #   make serve        build, then serve build/web on http://127.0.0.1:8080
-#   make update-fork  move the pin to the head of the fork's web branch
+#   make update-fork  move both pins to the heads of the forks' web branches
 
 GO ?= go
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 UPSTREAM ?= $(shell $(GO) list -m -f '{{.Version}}' github.com/yggdrasil-network/yggdrasil-go)
-FORK = github.com/DrewCyber/yggdrasil-go
+FORKS = github.com/yggdrasil-network/yggdrasil-go github.com/yggdrasil-network/yggstack
 LDFLAGS = -s -w -X main.version=$(VERSION) -X main.upstreamVersion=$(UPSTREAM)
 OUT = build/web
 
@@ -34,12 +35,16 @@ testpeer:
 serve: build
 	python3 -m http.server 8080 --bind 127.0.0.1 --directory $(OUT)
 
-# `go get` refuses the fork path because its go.mod keeps the upstream module
-# path, so resolve the branch head by hand and edit the replacement directly.
+# `go get` refuses the fork paths because their go.mod files keep the upstream
+# module paths, so resolve the branch heads by hand and edit the replacements
+# directly. Both forks live under the same GitHub account.
 update-fork:
-	@version=$$($(GO) list -m -f '{{.Version}}' $(FORK)@web) && \
-		$(GO) mod edit -replace github.com/yggdrasil-network/yggdrasil-go=$(FORK)@$$version && \
-		echo "pinned $(FORK) $$version"
+	@for module in $(FORKS); do \
+		fork=github.com/DrewCyber/$${module##*/}; \
+		version=$$($(GO) list -m -f '{{.Version}}' $$fork@web) && \
+		$(GO) mod edit -replace $$module=$$fork@$$version && \
+		echo "pinned $$fork $$version"; \
+	done
 	$(GO) mod tidy
 
 clean:

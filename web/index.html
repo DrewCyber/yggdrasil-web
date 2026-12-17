@@ -42,25 +42,33 @@
         The browser can only open <code>ws://</code> and <code>wss://</code>. Peers with a self-signed
         certificate are reachable through a local websocat gateway.
       </p>
-      <table id="peerTable">
-        <thead><tr><th>URI</th><th>State</th><th>RX / TX</th><th>Latency</th><th>Uptime</th><th></th></tr></thead>
-        <tbody></tbody>
-      </table>
+      <div class="tableWrap">
+        <table id="peerTable">
+          <thead><tr><th>URI</th><th>State</th><th>RX / TX</th><th>Latency</th><th>Uptime</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card">
-      <h2>TCP echo test</h2>
-      <form id="echoForm" class="inline">
-        <input id="echoAddress" placeholder="[200:…]:8080" required spellcheck="false">
-        <input id="echoPayload" value="hello from the browser" required>
-        <button>Send</button>
+      <h2>Ping</h2>
+      <form id="pingForm" class="inline">
+        <input id="pingAddress" placeholder="200:…" required spellcheck="false">
+        <input id="pingCount" type="number" min="0" max="100" step="1" value="4"
+               title="Probes to send; 0 keeps pinging until stopped">
+        <button id="pingStart" disabled>Ping</button>
+        <button id="pingStop" type="button" disabled>Stop</button>
       </form>
-      <p id="echoResult"></p>
+      <p class="muted small">
+        ICMPv6 echo requests sent through the node. The first probe to an address the node has not
+        talked to yet is usually lost while the route to it is found.
+      </p>
+      <pre id="pingOut" class="term" aria-live="polite"></pre>
     </section>
 
     <section class="card">
       <h2>Log</h2>
-      <pre id="log"></pre>
+      <pre id="log" class="term"></pre>
     </section>
   </main>
 
