@@ -5,7 +5,7 @@ A [Yggdrasil](https://yggdrasil-network.github.io/) node that runs in the browse
 stack (gVisor netstack, as in [yggstack](https://github.com/yggdrasil-network/yggstack))
 in place of a TUN device. No install, no privileges; it is a static site.
 
-**Status: spike.** The node starts, keeps an identity, peers over WebSocket,
+**Status: work in progress.** The node starts, keeps an identity, peers over WebSocket,
 pings other nodes and forwards a local TCP port to the network through an
 unmodified websocat. Exposing a local service on the node's address is not
 here yet.
@@ -69,9 +69,10 @@ the `ygg-ws` subprotocol, which yggdrasil-go and Yggdrasil-ng both do.
 
 A local program can reach a service on the Yggdrasil network through the node
 with the stock [websocat](https://github.com/vi/websocat), unmodified. Fill in
-the **Forward TCP Port** card, **Local** with the WebSocket address websocat
-listens on and **Remote** with the `[address]:port` of the service, start it,
-then run the websocat command the card shows, which a button copies:
+the **Forward TCP Port** card: **Local** is the local port for clients,
+**Remote** the `[address]:port` of the service and **Helper** the WebSocket
+address websocat listens on. Start it, then run the websocat command the card
+shows, which a button copies:
 
 ```sh
 websocat -b ws-l:127.0.0.1:9002 tcp-l:127.0.0.1:8081

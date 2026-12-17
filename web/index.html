@@ -84,11 +84,15 @@
       <form id="forwardForm" class="inline">
         <label class="field">
           <span data-i18n="forward.local">Local</span>
-          <input id="forwardURL" value="ws://127.0.0.1:9002" placeholder="ws://127.0.0.1:9002" required spellcheck="false">
+          <input id="forwardLocal" value="127.0.0.1:8081" placeholder="127.0.0.1:8081" spellcheck="false">
         </label>
         <label class="field">
           <span data-i18n="forward.remote">Remote</span>
           <input id="forwardTarget" placeholder="[200:…]:80" required spellcheck="false">
+        </label>
+        <label class="field">
+          <span data-i18n="forward.helper">Helper</span>
+          <input id="forwardHelper" value="ws://127.0.0.1:9002" placeholder="ws://127.0.0.1:9002" required spellcheck="false">
         </label>
         <button id="forwardToggle" disabled>Start</button>
       </form>

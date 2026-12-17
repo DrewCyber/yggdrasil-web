@@ -67,6 +67,7 @@ window.yggdrasilLocales.ru = {
     title: "Forward TCP Port",
     local: "Local",
     remote: "Remote",
+    helper: "Helper",
     start: "Запустить",
     stop: "Остановить",
     hint: "websocat запускается на этом компьютере. Он слушает WebSocket-адрес и локальный порт и передаёт ноде локальных клиентов по одному за раз:",

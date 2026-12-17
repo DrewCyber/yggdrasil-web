@@ -67,6 +67,7 @@ window.yggdrasilLocales.en = {
     title: "Forward TCP Port",
     local: "Local",
     remote: "Remote",
+    helper: "Helper",
     start: "Start",
     stop: "Stop",
     hint: "websocat runs on this computer. It listens on the WebSocket address and on a local port, and hands the node one local client at a time:",

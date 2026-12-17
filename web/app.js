@@ -158,7 +158,7 @@ client.ready
   });
 
 // One button does both. At rest it starts the node; while the node runs it
-// stops it, and turns red.
+// stops it.
 $("nodeToggle").onclick = () => (running ? stopNode() : startNode());
 
 async function startNode() {
@@ -250,7 +250,7 @@ $("forwardForm").onsubmit = async (event) => {
   if (status?.forward) return;
   try {
     status = await client.call("forwardStart", {
-      url: $("forwardURL").value.trim(),
+      url: $("forwardHelper").value.trim(),
       target: $("forwardTarget").value.trim(),
     });
     renderForward();
@@ -259,8 +259,10 @@ $("forwardForm").onsubmit = async (event) => {
   }
 };
 
-// The command in the card follows the WebSocket address in the form.
-$("forwardURL").addEventListener("input", renderForwardCommand);
+// The command in the card follows the fields it is built from.
+for (const id of ["forwardLocal", "forwardHelper"]) {
+  $(id).addEventListener("input", renderForwardCommand);
+}
 
 // The command is to be copied, not retyped. The clipboard needs a secure page;
 // without it the command is selected, for the keyboard shortcut.
@@ -348,12 +350,13 @@ function renderForward() {
   else line.textContent = t("forward.waiting", { sessions: forward.sessions });
 }
 
-// The websocat command to run, filled in from the WebSocket address in the
-// form. The local port is an example: websocat takes any.
+// The websocat command to run, filled in from the fields: websocat listens on
+// Helper and on Local, and hands each local client to the node.
 function renderForwardCommand() {
-  const url = $("forwardURL").value.trim() || "ws://127.0.0.1:9002";
-  const listen = url.replace(/^wss?:\/\//, (scheme) => (scheme === "wss://" ? "wss-l:" : "ws-l:"));
-  $("forwardCommand").textContent = `websocat -b ${listen} tcp-l:127.0.0.1:8081`;
+  const helper = $("forwardHelper").value.trim() || "ws://127.0.0.1:9002";
+  const local = $("forwardLocal").value.trim() || "127.0.0.1:8081";
+  const listen = helper.replace(/^wss?:\/\//, (scheme) => (scheme === "wss://" ? "wss-l:" : "ws-l:"));
+  $("forwardCommand").textContent = `websocat -b ${listen} tcp-l:${local}`;
 }
 
 function renderCopyButton() {
@@ -362,9 +365,7 @@ function renderCopyButton() {
 
 // The node button reads Start while the node is stopped and Stop while it runs.
 function renderNodeToggle() {
-  const button = $("nodeToggle");
-  button.textContent = t(running ? "node.stop" : "node.start");
-  button.classList.toggle("stop", running);
+  $("nodeToggle").textContent = t(running ? "node.stop" : "node.start");
 }
 
 function setPinging() {
