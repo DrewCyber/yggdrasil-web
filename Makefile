@@ -24,6 +24,7 @@ build:
 	GOOS=js GOARCH=wasm $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(OUT)/main.wasm ./cmd/yggdrasil-web
 	gzip -9 -c $(OUT)/main.wasm > $(OUT)/main.wasm.gz
 	cp web/index.html web/app.js web/style.css web/worker.js $(OUT)/
+	mkdir -p $(OUT)/locales && cp web/locales/*.js $(OUT)/locales/
 	cp "$$($(GO) env GOROOT)/lib/wasm/wasm_exec.js" $(OUT)/
 
 test:

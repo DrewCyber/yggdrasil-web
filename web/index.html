@@ -3,63 +3,76 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Yggdrasil Web Node</title>
+  <title data-i18n="title">Yggdrasil Web Node</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <header>
-    <h1>Yggdrasil Web Node <span class="muted">spike</span></h1>
+    <h1><span data-i18n="title">Yggdrasil Web Node</span> <span class="muted" data-i18n="spike">spike</span></h1>
     <div class="statusline">
       <code id="version" class="muted"></code>
       <span id="wasmStatus" class="badge">loading wasm…</span>
+      <div class="languages">
+        <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
+        <button type="button" data-lang="ru" lang="ru" title="Русский" aria-pressed="false">RU</button>
+      </div>
     </div>
   </header>
 
   <main>
     <section class="card">
-      <h2>Node</h2>
+      <h2 data-i18n="node.title">Node</h2>
       <dl class="kv">
-        <dt>Address</dt><dd><code id="address">—</code></dd>
-        <dt>Subnet</dt><dd><code id="subnet">—</code></dd>
-        <dt>Public key</dt><dd><code id="publicKey">—</code></dd>
-        <dt>Uptime</dt><dd id="uptime">—</dd>
-        <dt>Sessions / paths</dt><dd id="counts">—</dd>
+        <dt data-i18n="node.address">Address</dt><dd><code id="address">—</code></dd>
+        <dt data-i18n="node.subnet">Subnet</dt><dd><code id="subnet">—</code></dd>
+        <dt data-i18n="node.publicKey">Public key</dt><dd><code id="publicKey">—</code></dd>
+        <dt data-i18n="node.uptime">Uptime</dt><dd id="uptime">—</dd>
+        <dt data-i18n="node.sessions">Sessions / paths</dt><dd id="counts">—</dd>
       </dl>
       <div class="actions">
-        <button id="start" disabled>Start</button>
-        <button id="stop" disabled>Stop</button>
-        <button id="newIdentity" class="danger">New identity</button>
+        <button id="start" disabled data-i18n="node.start">Start</button>
+        <button id="stop" disabled data-i18n="node.stop">Stop</button>
+        <button id="newIdentity" class="danger" data-i18n="node.newIdentity">New identity</button>
       </div>
     </section>
 
     <section class="card">
-      <h2>Peers</h2>
+      <h2 data-i18n="peers.title">Peers</h2>
       <form id="peerForm" class="inline">
         <input id="peerInput" placeholder="ws://127.0.0.1:9001/token" required spellcheck="false">
-        <button>Add</button>
+        <button data-i18n="peers.add">Add</button>
       </form>
-      <p class="muted small">
+      <p class="muted small" data-i18n-html="peers.hint">
         The browser can only open <code>ws://</code> and <code>wss://</code>. Peers with a self-signed
         certificate are reachable through a local websocat gateway.
       </p>
       <div class="tableWrap">
         <table id="peerTable">
-          <thead><tr><th>URI</th><th>State</th><th>RX / TX</th><th>Latency</th><th>Uptime</th><th></th></tr></thead>
+          <thead>
+            <tr>
+              <th data-i18n="peers.uri">URI</th>
+              <th data-i18n="peers.state">State</th>
+              <th data-i18n="peers.traffic">RX / TX</th>
+              <th data-i18n="peers.latency">Latency</th>
+              <th data-i18n="peers.uptime">Uptime</th>
+              <th></th>
+            </tr>
+          </thead>
           <tbody></tbody>
         </table>
       </div>
     </section>
 
     <section class="card">
-      <h2>Ping</h2>
+      <h2 data-i18n="ping.title">Ping</h2>
       <form id="pingForm" class="inline">
         <input id="pingAddress" placeholder="200:…" required spellcheck="false">
         <input id="pingCount" type="number" min="0" max="100" step="1" value="4"
-               title="Probes to send; 0 keeps pinging until stopped">
-        <button id="pingStart" disabled>Ping</button>
-        <button id="pingStop" type="button" disabled>Stop</button>
+               title="Probes to send; 0 keeps pinging until stopped" data-i18n-title="ping.count">
+        <button id="pingStart" disabled data-i18n="ping.start">Ping</button>
+        <button id="pingStop" type="button" disabled data-i18n="ping.stop">Stop</button>
       </form>
-      <p class="muted small">
+      <p class="muted small" data-i18n="ping.hint">
         ICMPv6 echo requests sent through the node. The first probe to an address the node has not
         talked to yet is usually lost while the route to it is found.
       </p>
@@ -67,11 +80,13 @@
     </section>
 
     <section class="card">
-      <h2>Log</h2>
+      <h2 data-i18n="log.title">Log</h2>
       <pre id="log" class="term"></pre>
     </section>
   </main>
 
+  <script src="./locales/en.js"></script>
+  <script src="./locales/ru.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

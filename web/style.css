@@ -49,6 +49,28 @@ h2 {
   margin-top: 0.4rem;
 }
 
+.languages {
+  display: flex;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.languages button {
+  padding: 0.1rem 0.65rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.languages button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--text);
+}
+
 .card {
   background: var(--card);
   border: 1px solid var(--line);

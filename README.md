@@ -23,6 +23,9 @@ through websocat are the next step and are not here yet.
   network stack. The page has no TCP feature yet; the native tests cover it.
 - `cmd/testpeer` is a native peer with a WebSocket listener that answers pings,
   for exercising the browser build.
+- Speaks English and Russian. The switch sits in the top right corner, the
+  choice is kept in `localStorage`, and without one the browser's language
+  decides.
 
 ## Try it locally
 
@@ -91,7 +94,14 @@ cmd/testpeer        native peer for testing the browser build
 internal/node       router + network stack, platform independent
 internal/browser    JS bridge over syscall/js (js/wasm only)
 web/                page, worker and bootstrap
+web/locales/        UI strings by language
 ```
+
+Every string the page shows lives in `web/locales/<lang>.js`, as a tree reached
+by dotted keys: `data-i18n="peers.add"` in `index.html`, or
+`t("peers.add", { error })` from `app.js`. A key missing from a language falls
+back to English. Another language is one more file registered in
+`window.yggdrasilLocales` and one code in `LANGUAGES` in `app.js`.
 
 ## Limitations
 

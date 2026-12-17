@@ -1,9 +1,10 @@
 // Page-side driver for the Web Worker that hosts the node.
 
 const $ = (id) => document.getElementById(id);
+const LANGUAGES = ["en", "ru"];
 
-// Identity and peers survive reloads. The private key lives in localStorage,
-// which is enough for a spike and not for a release.
+// Identity, peers and the language survive reloads. The private key lives in
+// localStorage, which is enough for a spike and not for a release.
 const store = {
   get(key, fallback) {
     try {
@@ -23,6 +24,41 @@ const store = {
 
 const savedPeers = () => store.get("peers", []);
 const savedPeerRows = () => savedPeers().map((uri) => ({ uri }));
+
+// The page speaks the language chosen last time, else the browser's.
+function chooseLanguage() {
+  const saved = store.get("lang", "");
+  if (LANGUAGES.includes(saved)) return saved;
+  return navigator.language.toLowerCase().startsWith("ru") ? "ru" : "en";
+}
+
+// lookup follows a dotted key such as "peers.add" into a string tree.
+function lookup(strings, key) {
+  return key.split(".").reduce((node, part) => node?.[part], strings);
+}
+
+// t returns a UI string: in the current language, else in English, else the key
+// itself, so that a missing translation is visible. {name} takes its value from
+// params.
+function t(key, params = {}) {
+  const text = lookup(yggdrasilLocales[lang], key) ?? lookup(yggdrasilLocales.en, key) ?? key;
+  return text.replace(/\{(\w+)\}/g, (match, name) => (name in params ? params[name] : match));
+}
+
+// Static text comes from data-i18n attributes in the page. The -html variant is
+// for the few strings that carry markup of their own, and takes nothing from
+// the node or the visitor.
+function applyLanguage() {
+  document.documentElement.lang = lang;
+  for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.dataset.i18n);
+  for (const element of document.querySelectorAll("[data-i18n-title]")) element.title = t(element.dataset.i18nTitle);
+  for (const element of document.querySelectorAll("[data-i18n-html]")) element.innerHTML = t(element.dataset.i18nHtml);
+  for (const button of document.querySelectorAll("[data-lang]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
+  }
+  renderBadge();
+  renderPeers(running && status ? status.peers : savedPeerRows());
+}
 
 class NodeClient {
   constructor() {
@@ -65,9 +101,21 @@ class NodeClient {
 }
 
 const client = new NodeClient();
+let lang = chooseLanguage();
 let running = false;
 let pinging = false;
 let pollTimer = null;
+let status = null;
+let badge = { key: "status.loading", params: {}, kind: "" };
+
+for (const button of document.querySelectorAll("[data-lang]")) {
+  button.onclick = () => {
+    lang = button.dataset.lang;
+    store.set("lang", lang);
+    applyLanguage();
+  };
+}
+applyLanguage();
 
 client.onlog = (level, line) => appendLog(level, line);
 // Ping probes arrive one at a time while a session runs.
@@ -75,7 +123,7 @@ client.onevent = (event) => {
   if (event.type === "ping") appendPingLine(event.data);
 };
 client.onexit = (message) => {
-  setBadge(`wasm exited${message.error ? `: ${message.error}` : ""}`, "bad");
+  setBadge(message.error ? "status.exitedWithError" : "status.exited", { error: message.error }, "bad");
   setRunning(false);
 };
 
@@ -83,12 +131,12 @@ client.ready
   .then(async () => {
     const info = await client.call("version");
     $("version").textContent = `${info.version} · yggdrasil-go ${info.upstream}`;
-    setBadge("wasm ready", "ok");
+    setBadge("status.ready", {}, "ok");
     $("start").disabled = false;
     renderPeers(savedPeerRows());
   })
   .catch((err) => {
-    setBadge(`wasm failed: ${err.message}`, "bad");
+    setBadge("status.failed", { error: err.message }, "bad");
     appendLog("error", String(err));
   });
 
@@ -116,7 +164,7 @@ $("stop").onclick = async () => {
 };
 
 $("newIdentity").onclick = async () => {
-  if (!confirm("Forget the current identity? The node gets a new address.")) return;
+  if (!confirm(t("node.confirmNewIdentity"))) return;
   if (running) await $("stop").onclick();
   store.del("key");
   renderIdentity({});
@@ -149,7 +197,7 @@ $("pingForm").onsubmit = async (event) => {
     const summary = await client.call("ping", { address, count: Number($("pingCount").value) });
     out.textContent += `\n${address}: ${describePing(summary)}\n`;
   } catch (err) {
-    out.textContent += `failed: ${err.message}\n`;
+    out.textContent += `${t("ping.failed", { error: err.message })}\n`;
   } finally {
     pinging = false;
     setPinging();
@@ -184,7 +232,7 @@ async function showPeers() {
 async function refresh() {
   if (!running) return;
   try {
-    const status = await client.call("status");
+    status = await client.call("status");
     $("uptime").textContent = status.uptime;
     $("counts").textContent = `${status.sessions} / ${status.paths}`;
     renderPeers(status.peers);
@@ -195,6 +243,7 @@ async function refresh() {
 
 function setRunning(value) {
   running = value;
+  if (!value) status = null;
   $("start").disabled = value;
   $("stop").disabled = !value;
   clearInterval(pollTimer);
@@ -222,25 +271,26 @@ function renderIdentity(identity) {
 }
 
 function renderPeers(peers) {
-  $("peerTable").querySelector("tbody").replaceChildren(...peers.map(peerRow));
+  const rows = peers.length ? peers.map(peerRow) : [emptyRow()];
+  $("peerTable").querySelector("tbody").replaceChildren(...rows);
 }
 
 function peerRow(peer) {
   const row = document.createElement("tr");
   row.append(
     uriCell(peer),
-    cell(peer.up ? "up" : peer.lastError ? `down: ${peer.lastError}` : "connecting"),
+    cell(peer.up ? t("peers.up") : peer.lastError ? t("peers.down", { error: peer.lastError }) : t("peers.connecting")),
     cell(peer.up ? `${fmtBytes(peer.rxBytes)} / ${fmtBytes(peer.txBytes)}` : "—"),
-    cell(peer.up ? `${peer.latencyMs.toFixed(1)} ms` : "—"),
+    cell(peer.up ? t("units.ms", { value: peer.latencyMs.toFixed(1) }) : "—"),
     cell(peer.uptime || "—"),
   );
   const ping = document.createElement("button");
-  ping.textContent = "Ping";
+  ping.textContent = t("peers.ping");
   // The address follows from the peer's key, which is known once it has connected.
   ping.disabled = !peer.address || pinging;
   ping.onclick = () => pingAddress(peer.address);
   const remove = document.createElement("button");
-  remove.textContent = "Remove";
+  remove.textContent = t("peers.remove");
   remove.onclick = () => removePeer(peer.uri);
   const actions = document.createElement("div");
   actions.className = "rowActions";
@@ -248,6 +298,17 @@ function peerRow(peer) {
   const last = document.createElement("td");
   last.append(actions);
   row.append(last);
+  return row;
+}
+
+// A hint in place of the table while there is nothing to list.
+function emptyRow() {
+  const row = document.createElement("tr");
+  const td = document.createElement("td");
+  td.colSpan = 6;
+  td.className = "muted";
+  td.textContent = t("peers.empty");
+  row.append(td);
   return row;
 }
 
@@ -262,17 +323,33 @@ function uriCell(peer) {
 function appendPingLine(probe) {
   const out = $("pingOut");
   if (probe.done) {
-    out.textContent += probe.err ? `error: ${probe.err}\n` : "";
+    out.textContent += probe.err ? `${t("ping.error", { error: probe.err })}\n` : "";
     return;
   }
-  out.textContent += `seq=${probe.seq} ${probe.err || `${probe.rttMs.toFixed(1)} ms`}\n`;
+  let line;
+  if (probe.err === "timeout") line = t("ping.timeout", { seq: probe.seq });
+  else if (probe.err) line = `seq=${probe.seq} ${probe.err}`;
+  else line = t("ping.probe", { seq: probe.seq, rtt: probe.rttMs.toFixed(1) });
+  out.textContent += `${line}\n`;
 }
 
 function describePing(summary) {
   const rtt = summary.received
-    ? `${summary.minMs.toFixed(1)} / ${summary.avgMs.toFixed(1)} / ${summary.maxMs.toFixed(1)} ms min / avg / max`
-    : "no replies";
-  return `${summary.sent} sent, ${summary.received} received, ${Math.round(summary.lossPct)}% loss, ${rtt}, ${summary.reason}`;
+    ? t("ping.rtt", { min: summary.minMs.toFixed(1), avg: summary.avgMs.toFixed(1), max: summary.maxMs.toFixed(1) })
+    : t("ping.noReplies");
+  return t("ping.summary", {
+    sent: summary.sent,
+    received: summary.received,
+    loss: Math.round(summary.lossPct),
+    rtt,
+    reason: pingReason(summary.reason),
+  });
+}
+
+// The reasons the node reports, translated; anything else shows as it is.
+function pingReason(reason) {
+  const key = `ping.reason.${reason}`;
+  return lookup(yggdrasilLocales[lang], key) ?? lookup(yggdrasilLocales.en, key) ?? reason;
 }
 
 function cell(text, tag) {
@@ -297,9 +374,16 @@ function fmtBytes(n) {
   return `${n.toFixed(i ? 1 : 0)} ${units[i]}`;
 }
 
-function setBadge(text, kind) {
-  $("wasmStatus").textContent = text;
-  $("wasmStatus").className = `badge ${kind}`;
+// The badge is live state, so it keeps its string key and is translated again
+// whenever the language changes.
+function setBadge(key, params = {}, kind = "") {
+  badge = { key, params, kind };
+  renderBadge();
+}
+
+function renderBadge() {
+  $("wasmStatus").textContent = t(badge.key, badge.params);
+  $("wasmStatus").className = `badge ${badge.kind}`;
 }
 
 function appendLog(level, line) {

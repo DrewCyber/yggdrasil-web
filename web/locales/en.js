@@ -1,0 +1,66 @@
+// English UI strings. A key is the dotted path to its text, used from the page
+// as data-i18n="peers.add" or from app.js as t("peers.add"); {name} stands for a
+// value passed to t(). Keep ru.js in step with this file: a key missing from
+// another language falls back to the text here.
+window.yggdrasilLocales = window.yggdrasilLocales || {};
+window.yggdrasilLocales.en = {
+  title: "Yggdrasil Web Node",
+  spike: "spike",
+
+  status: {
+    loading: "loading wasm…",
+    ready: "wasm ready",
+    failed: "wasm failed: {error}",
+    exited: "wasm exited",
+    exitedWithError: "wasm exited: {error}",
+  },
+
+  node: {
+    title: "Node",
+    address: "Address",
+    subnet: "Subnet",
+    publicKey: "Public key",
+    uptime: "Uptime",
+    sessions: "Sessions / paths",
+    start: "Start",
+    stop: "Stop",
+    newIdentity: "New identity",
+    confirmNewIdentity: "Forget the current identity? The node gets a new address.",
+  },
+
+  peers: {
+    title: "Peers",
+    add: "Add",
+    hint: "The browser can only open <code>ws://</code> and <code>wss://</code>. Peers with a self-signed certificate are reachable through a local websocat gateway.",
+    uri: "URI",
+    state: "State",
+    traffic: "RX / TX",
+    latency: "Latency",
+    uptime: "Uptime",
+    up: "up",
+    connecting: "connecting",
+    down: "down: {error}",
+    empty: "No peers yet. Add a ws:// or wss:// URI above.",
+    ping: "Ping",
+    remove: "Remove",
+  },
+
+  ping: {
+    title: "Ping",
+    count: "Probes to send; 0 keeps pinging until stopped",
+    hint: "ICMPv6 echo requests sent through the node. The first probe to an address the node has not talked to yet is usually lost while the route to it is found.",
+    start: "Ping",
+    stop: "Stop",
+    probe: "seq={seq} {rtt} ms",
+    timeout: "seq={seq} timeout",
+    error: "error: {error}",
+    failed: "failed: {error}",
+    rtt: "{min} / {avg} / {max} ms",
+    noReplies: "no replies",
+    summary: "{sent} sent, {received} received, {loss}% loss, {rtt} min / avg / max, {reason}",
+    reason: { completed: "completed", stopped: "stopped", error: "error" },
+  },
+
+  units: { ms: "{value} ms" },
+  log: { title: "Log" },
+};

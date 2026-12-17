@@ -1,0 +1,66 @@
+// Русские строки интерфейса. Ключ — путь через точку до текста: из страницы
+// как data-i18n="peers.add", из app.js как t("peers.add"); {name} подставляется
+// из параметров t(). Держите этот файл в соответствии с en.js: отсутствующий
+// ключ берётся из английского.
+window.yggdrasilLocales = window.yggdrasilLocales || {};
+window.yggdrasilLocales.ru = {
+  title: "Нода Yggdrasil в браузере",
+  spike: "прототип",
+
+  status: {
+    loading: "загружаем wasm…",
+    ready: "wasm готов",
+    failed: "ошибка загрузки wasm: {error}",
+    exited: "wasm завершил работу",
+    exitedWithError: "wasm завершил работу: {error}",
+  },
+
+  node: {
+    title: "Нода",
+    address: "Адрес",
+    subnet: "Подсеть",
+    publicKey: "Публичный ключ",
+    uptime: "Аптайм",
+    sessions: "Сессии / пути",
+    start: "Запустить",
+    stop: "Остановить",
+    newIdentity: "Новый идентификатор",
+    confirmNewIdentity: "Забыть текущий идентификатор? Нода получит новый адрес.",
+  },
+
+  peers: {
+    title: "Пиры",
+    add: "Добавить",
+    hint: "Браузер умеет открывать только <code>ws://</code> и <code>wss://</code>. Пиры с самоподписанным сертификатом доступны через локальный шлюз websocat.",
+    uri: "URI",
+    state: "Состояние",
+    traffic: "RX / TX",
+    latency: "Задержка",
+    uptime: "Аптайм",
+    up: "подключён",
+    connecting: "подключение",
+    down: "ошибка: {error}",
+    empty: "Пиров пока нет. Добавьте URI ws:// или wss:// выше.",
+    ping: "Пинг",
+    remove: "Удалить",
+  },
+
+  ping: {
+    title: "Пинг",
+    count: "Сколько проб отправить; 0 — пинговать до остановки",
+    hint: "ICMPv6-запросы (echo request), которые нода отправляет сама. Первый проб к адресу, с которым нода ещё не общалась, обычно теряется, пока ищется маршрут до него.",
+    start: "Пинг",
+    stop: "Стоп",
+    probe: "seq={seq} {rtt} мс",
+    timeout: "seq={seq} таймаут",
+    error: "ошибка: {error}",
+    failed: "не удалось: {error}",
+    rtt: "{min} / {avg} / {max} мс",
+    noReplies: "нет ответов",
+    summary: "отправлено {sent}, получено {received}, потерь {loss}%, {rtt} мин / ср / макс, {reason}",
+    reason: { completed: "завершено", stopped: "остановлено", error: "ошибка" },
+  },
+
+  units: { ms: "{value} мс" },
+  log: { title: "Журнал" },
+};
