@@ -261,9 +261,17 @@ pre#pingOut {
   overflow: auto;
 }
 
-pre.command {
-  min-height: 0;
+/* The websocat command, next to the button that copies it. */
+.command {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
   margin-bottom: 0.75rem;
+}
+
+.command pre {
+  flex: 1;
+  min-width: 0;
 }
 
 p.state {

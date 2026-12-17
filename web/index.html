@@ -8,7 +8,7 @@
 </head>
 <body>
   <header>
-    <h1><span data-i18n="title">Yggdrasil Web Node</span> <span class="muted" data-i18n="spike">spike</span></h1>
+    <h1 data-i18n="title">Yggdrasil Web Node</h1>
     <progress id="loadBar" max="100" value="0" aria-hidden="true"></progress>
     <div class="statusline">
       <code id="version" class="muted"></code>
@@ -31,8 +31,7 @@
         <dt data-i18n="node.sessions">Sessions / paths</dt><dd id="counts">—</dd>
       </dl>
       <div class="actions">
-        <button id="start" disabled data-i18n="node.start">Start</button>
-        <button id="stop" disabled data-i18n="node.stop">Stop</button>
+        <button id="nodeToggle" disabled>Start</button>
         <button id="newIdentity" class="danger" data-i18n="node.newIdentity">New identity</button>
       </div>
     </section>
@@ -85,7 +84,7 @@
       <form id="forwardForm" class="inline">
         <label class="field">
           <span data-i18n="forward.local">Local</span>
-          <input id="forwardURL" placeholder="ws://127.0.0.1:9002" required spellcheck="false">
+          <input id="forwardURL" value="ws://127.0.0.1:9002" placeholder="ws://127.0.0.1:9002" required spellcheck="false">
         </label>
         <label class="field">
           <span data-i18n="forward.remote">Remote</span>
@@ -97,7 +96,10 @@
         websocat runs on this computer. It listens on the WebSocket address and on a local port,
         and hands the node one local client at a time:
       </p>
-      <pre class="term command" id="forwardCommand"></pre>
+      <div class="command">
+        <pre class="term" id="forwardCommand"></pre>
+        <button type="button" id="copyCommand" data-i18n="copy.copy">Copy</button>
+      </div>
       <p class="muted small" data-i18n="forward.limits">
         One client at a time: another that connects meanwhile is refused. A service that speaks
         before the client does is not reached.

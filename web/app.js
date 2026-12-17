@@ -57,9 +57,11 @@ function applyLanguage() {
     button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
   }
   renderBadge();
+  renderNodeToggle();
   setPinging();
   renderForward();
   renderForwardCommand();
+  renderCopyButton();
   renderPeers(running && status ? status.peers : savedPeerRows());
 }
 
@@ -112,6 +114,8 @@ let pinging = false;
 let pollTimer = null;
 let status = null;
 let badge = { key: "status.loading", params: {}, kind: "" };
+let copied = false;
+let copiedTimer = null;
 
 for (const button of document.querySelectorAll("[data-lang]")) {
   button.onclick = () => {
@@ -134,6 +138,8 @@ client.onexit = (message) => {
   $("loadBar").hidden = true;
   setBadge(message.error ? "status.exitedWithError" : "status.exited", { error: message.error }, "bad");
   setRunning(false);
+  // Nothing can start the node again without reloading the page.
+  $("nodeToggle").disabled = true;
 };
 
 client.ready
@@ -142,7 +148,7 @@ client.ready
     $("version").textContent = `${info.version} · yggdrasil-go ${info.upstream}`;
     $("loadBar").hidden = true;
     setBadge("status.ready", {}, "ok");
-    $("start").disabled = false;
+    $("nodeToggle").disabled = false;
     renderPeers(savedPeerRows());
   })
   .catch((err) => {
@@ -151,8 +157,12 @@ client.ready
     appendLog("error", String(err));
   });
 
-$("start").onclick = async () => {
-  $("start").disabled = true;
+// One button does both. At rest it starts the node; while the node runs it
+// stops it, and turns red.
+$("nodeToggle").onclick = () => (running ? stopNode() : startNode());
+
+async function startNode() {
+  $("nodeToggle").disabled = true;
   try {
     const identity = await client.call("start", { privateKey: store.get("key", ""), peers: savedPeers() });
     store.set("key", identity.privateKey);
@@ -161,22 +171,23 @@ $("start").onclick = async () => {
     await refresh();
   } catch (err) {
     appendLog("error", `start: ${err.message}`);
-    $("start").disabled = false;
+    $("nodeToggle").disabled = false;
   }
-};
+}
 
-$("stop").onclick = async () => {
+async function stopNode() {
+  $("nodeToggle").disabled = true;
   try {
     await client.call("stop");
   } catch (err) {
     appendLog("error", `stop: ${err.message}`);
   }
   setRunning(false);
-};
+}
 
 $("newIdentity").onclick = async () => {
   if (!confirm(t("node.confirmNewIdentity"))) return;
-  if (running) await $("stop").onclick();
+  if (running) await stopNode();
   store.del("key");
   renderIdentity({});
 };
@@ -251,6 +262,29 @@ $("forwardForm").onsubmit = async (event) => {
 // The command in the card follows the WebSocket address in the form.
 $("forwardURL").addEventListener("input", renderForwardCommand);
 
+// The command is to be copied, not retyped. The clipboard needs a secure page;
+// without it the command is selected, for the keyboard shortcut.
+$("copyCommand").onclick = async () => {
+  const command = $("forwardCommand");
+  try {
+    await navigator.clipboard.writeText(command.textContent);
+  } catch {
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(command);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    return;
+  }
+  copied = true;
+  renderCopyButton();
+  clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => {
+    copied = false;
+    renderCopyButton();
+  }, 1500);
+};
+
 async function removePeer(uri) {
   try {
     if (running) await client.call("removePeer", { uri });
@@ -283,8 +317,8 @@ async function refresh() {
 function setRunning(value) {
   running = value;
   if (!value) status = null;
-  $("start").disabled = value;
-  $("stop").disabled = !value;
+  $("nodeToggle").disabled = false;
+  renderNodeToggle();
   clearInterval(pollTimer);
   if (value) {
     pollTimer = setInterval(refresh, 1000);
@@ -319,7 +353,18 @@ function renderForward() {
 function renderForwardCommand() {
   const url = $("forwardURL").value.trim() || "ws://127.0.0.1:9002";
   const listen = url.replace(/^wss?:\/\//, (scheme) => (scheme === "wss://" ? "wss-l:" : "ws-l:"));
-  $("forwardCommand").textContent = `websocat -b ${listen} tcp-l:127.0.0.1:8081\ncurl http://127.0.0.1:8081/\n`;
+  $("forwardCommand").textContent = `websocat -b ${listen} tcp-l:127.0.0.1:8081`;
+}
+
+function renderCopyButton() {
+  $("copyCommand").textContent = t(copied ? "copy.copied" : "copy.copy");
+}
+
+// The node button reads Start while the node is stopped and Stop while it runs.
+function renderNodeToggle() {
+  const button = $("nodeToggle");
+  button.textContent = t(running ? "node.stop" : "node.start");
+  button.classList.toggle("stop", running);
 }
 
 function setPinging() {

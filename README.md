@@ -71,15 +71,15 @@ A local program can reach a service on the Yggdrasil network through the node
 with the stock [websocat](https://github.com/vi/websocat), unmodified. Fill in
 the **Forward TCP Port** card, **Local** with the WebSocket address websocat
 listens on and **Remote** with the `[address]:port` of the service, start it,
-then run the command the card shows:
+then run the websocat command the card shows, which a button copies:
 
 ```sh
 websocat -b ws-l:127.0.0.1:9002 tcp-l:127.0.0.1:8081
-curl http://127.0.0.1:8081/
 ```
 
 websocat holds the local port for one client at a time and pairs each client
-with a connection the node keeps open to it. The node connects the client to
+with a connection the node keeps open to it; `curl http://127.0.0.1:8081/` is
+one such client. The node connects the client to
 the service when the client's first bytes arrive, copies both ways until either
 side closes, and opens the next connection at once. What follows from that:
 

@@ -5,7 +5,6 @@
 window.yggdrasilLocales = window.yggdrasilLocales || {};
 window.yggdrasilLocales.ru = {
   title: "Нода Yggdrasil в браузере",
-  spike: "прототип",
 
   status: {
     loading: "загружаем wasm…",
@@ -76,6 +75,8 @@ window.yggdrasilLocales.ru = {
     session: "Обслуживает клиента.",
     retrying: "websocat недоступен на {url}, пробуем снова.",
   },
+
+  copy: { copy: "Копировать", copied: "Скопировано" },
 
   units: { ms: "{value} мс" },
   log: { title: "Журнал" },

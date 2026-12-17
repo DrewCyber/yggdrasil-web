@@ -5,7 +5,6 @@
 window.yggdrasilLocales = window.yggdrasilLocales || {};
 window.yggdrasilLocales.en = {
   title: "Yggdrasil Web Node",
-  spike: "spike",
 
   status: {
     loading: "loading wasm…",
@@ -76,6 +75,8 @@ window.yggdrasilLocales.en = {
     session: "Serving a client.",
     retrying: "websocat is not reachable at {url}; retrying.",
   },
+
+  copy: { copy: "Copy", copied: "Copied" },
 
   units: { ms: "{value} ms" },
   log: { title: "Log" },
