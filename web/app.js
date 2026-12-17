@@ -285,7 +285,7 @@ function peerRow(peer) {
   const row = document.createElement("tr");
   row.append(
     uriCell(peer),
-    cell(peer.up ? t("peers.up") : peer.lastError ? t("peers.down", { error: peer.lastError }) : t("peers.connecting")),
+    cell(peerState(peer)),
     cell(peer.up ? `${fmtBytes(peer.rxBytes)} / ${fmtBytes(peer.txBytes)}` : "—"),
     cell(peer.up ? t("units.ms", { value: peer.latencyMs.toFixed(1) }) : "—"),
     cell(peer.uptime || "—"),
@@ -307,6 +307,14 @@ function peerRow(peer) {
   return row;
 }
 
+// The state of a peer. Nothing shows while the node is stopped: nothing is
+// known about the peer then, and nothing is trying to reach it.
+function peerState(peer) {
+  if (!running) return "";
+  if (peer.up) return t("peers.up");
+  return peer.lastError ? t("peers.down", { error: peer.lastError }) : t("peers.connecting");
+}
+
 // A hint in place of the table while there is nothing to list.
 function emptyRow() {
   const row = document.createElement("tr");
@@ -320,8 +328,9 @@ function emptyRow() {
 
 // The peer's URI and, below it, the Yggdrasil address of the node behind it.
 function uriCell(peer) {
-  const td = cell(peer.uri, "code");
-  if (peer.address) td.append(document.createElement("br"), cell(peer.address, "code"));
+  const td = document.createElement("td");
+  td.append(code(peer.uri));
+  if (peer.address) td.append(document.createElement("br"), code(peer.address));
   return td;
 }
 
@@ -358,16 +367,16 @@ function pingReason(reason) {
   return lookup(yggdrasilLocales[lang], key) ?? lookup(yggdrasilLocales.en, key) ?? reason;
 }
 
-function cell(text, tag) {
+function cell(text) {
   const td = document.createElement("td");
-  if (tag) {
-    const element = document.createElement(tag);
-    element.textContent = text;
-    td.append(element);
-  } else {
-    td.textContent = text;
-  }
+  td.textContent = text;
   return td;
+}
+
+function code(text) {
+  const element = document.createElement("code");
+  element.textContent = text;
+  return element;
 }
 
 function fmtBytes(n) {
