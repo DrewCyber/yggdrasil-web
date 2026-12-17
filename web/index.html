@@ -69,8 +69,7 @@
         <input id="pingAddress" placeholder="200:…" required spellcheck="false">
         <input id="pingCount" type="number" min="0" max="100" step="1" value="4"
                title="Probes to send; 0 keeps pinging until stopped" data-i18n-title="ping.count">
-        <button id="pingStart" disabled data-i18n="ping.start">Ping</button>
-        <button id="pingStop" type="button" disabled data-i18n="ping.stop">Stop</button>
+        <button id="pingToggle" disabled>Ping</button>
       </form>
       <p class="muted small" data-i18n="ping.hint">
         ICMPv6 echo requests sent through the node. The first probe to an address the node has not

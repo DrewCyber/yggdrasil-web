@@ -57,6 +57,7 @@ function applyLanguage() {
     button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
   }
   renderBadge();
+  setPinging();
   renderPeers(running && status ? status.peers : savedPeerRows());
 }
 
@@ -204,9 +205,12 @@ $("pingForm").onsubmit = async (event) => {
   }
 };
 
-// Ends a session before its last probe, and makes an open-ended one end.
-$("pingStop").onclick = () =>
+// One button does both. At rest it submits the form and starts a session;
+// while one runs it ends the session instead, and turns red.
+$("pingToggle").onclick = () => {
+  if (!pinging) return;
   client.call("pingStop").catch((err) => appendLog("error", `stop ping: ${err.message}`));
+};
 
 function pingAddress(address) {
   $("pingAddress").value = address;
@@ -260,8 +264,10 @@ function setRunning(value) {
 }
 
 function setPinging() {
-  $("pingStart").disabled = !running || pinging;
-  $("pingStop").disabled = !running || !pinging;
+  const button = $("pingToggle");
+  button.disabled = !running;
+  button.textContent = t(pinging ? "ping.stop" : "ping.start");
+  button.classList.toggle("stop", pinging);
 }
 
 function renderIdentity(identity) {

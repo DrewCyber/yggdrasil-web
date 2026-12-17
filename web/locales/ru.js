@@ -41,15 +41,15 @@ window.yggdrasilLocales.ru = {
     connecting: "подключение",
     down: "ошибка: {error}",
     empty: "Пиров пока нет. Добавьте URI ws:// или wss:// выше.",
-    ping: "Пинг",
+    ping: "Ping",
     remove: "Удалить",
   },
 
   ping: {
-    title: "Пинг",
+    title: "Ping",
     count: "Сколько проб отправить; 0 — пинговать до остановки",
     hint: "ICMPv6-запросы (echo request), которые нода отправляет сама. Первый проб к адресу, с которым нода ещё не общалась, обычно теряется, пока ищется маршрут до него.",
-    start: "Пинг",
+    start: "Ping",
     stop: "Стоп",
     probe: "seq={seq} {rtt} мс",
     timeout: "seq={seq} таймаут",
