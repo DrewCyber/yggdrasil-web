@@ -15,7 +15,9 @@ here yet.
 - Runs the router in a Web Worker and gives the page a promise-based API
   (`internal/browser`).
 - Keeps the node key and the peer list in `localStorage`.
-- Peers over `ws://` and `wss://`, the only transports a browser can open.
+- Peers over `ws://` and `wss://`, the only transports a browser can open. The
+  peers are listed in the order they were added, with what the router reports
+  for each: state, traffic, latency, uptime and the cost of the link.
 - Pings Yggdrasil addresses with ICMPv6 echo requests, one line per probe and a
   summary at the end. The first probe to an address the node has not talked to
   yet usually times out while the route to it is found. Each connected peer
@@ -23,27 +25,23 @@ here yet.
 - Forwards a local TCP port to an address on the network through an unmodified
   websocat; see below. It also serves TCP from the node's own address, which
   the native tests cover.
-- `cmd/testpeer` is a native peer with a WebSocket listener that answers pings,
-  for exercising the browser build.
 - Speaks English and Russian. The switch sits in the top right corner, the
   choice is kept in `localStorage`, and without one the browser's language
   decides.
 
+The WASM module is gzipped and still about 5 MB, so the page shows how much of
+it has arrived while it loads.
+
 ## Try it locally
 
 ```sh
-make test        # native tests: two nodes linked over WebSocket exchange pings and TCP
-make testpeer    # native peer for the browser node
+make test        # native tests: two nodes linked over WebSocket exchange pings, TCP and a forward
 make serve       # builds the site and serves it on http://127.0.0.1:8080
 ```
 
-```sh
-./build/testpeer -listen 'ws://127.0.0.1:9001?origin=*'
-```
-
-Open http://127.0.0.1:8080, press **Start** and add `ws://127.0.0.1:9001` as a
-peer. Once it is up, **Ping** next to it sends four probes to the `200:…`
-address that `testpeer` printed.
+Open http://127.0.0.1:8080, press **Start** and add a peer with a `ws://` or
+`wss://` address. Once it is up, **Ping** next to it sends four probes to the
+Yggdrasil address the page derives from its key.
 
 ## Peering from an https page
 
@@ -71,8 +69,9 @@ the `ygg-ws` subprotocol, which yggdrasil-go and Yggdrasil-ng both do.
 
 A local program can reach a service on the Yggdrasil network through the node
 with the stock [websocat](https://github.com/vi/websocat), unmodified. Fill in
-the **Forward** card with the WebSocket address websocat listens on and the
-`[address]:port` of the service, start it, then run the command the card shows:
+the **Forward TCP Port** card, **Local** with the WebSocket address websocat
+listens on and **Remote** with the `[address]:port` of the service, start it,
+then run the command the card shows:
 
 ```sh
 websocat -b ws-l:127.0.0.1:9002 tcp-l:127.0.0.1:8081
@@ -122,7 +121,6 @@ pin is a pseudo-version.
 
 ```
 cmd/yggdrasil-web   WASM entry point (GOOS=js GOARCH=wasm)
-cmd/testpeer        native peer for testing the browser build
 internal/node       router + network stack, platform independent
 internal/browser    JS bridge over syscall/js (js/wasm only)
 web/                page, worker and bootstrap

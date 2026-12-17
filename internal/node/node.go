@@ -1,6 +1,6 @@
 // Package node runs a Yggdrasil router with a userspace TCP/UDP stack on top
 // of its IPv6 address instead of a TUN device. It has no platform-specific
-// parts: the browser entry point and the native test peer both build on it.
+// parts: the browser entry point and the native tests both build on it.
 package node
 
 import (
@@ -11,6 +11,7 @@ import (
 	"log"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -29,8 +30,8 @@ type Options struct {
 	PrivateKey ed25519.PrivateKey
 	// Peers are peering URIs the node keeps a link to, redialling on failure.
 	Peers []string
-	// Listen are listener URIs. Browsers cannot listen, so this is for the
-	// native test peer only.
+	// Listen are listener URIs. Browsers cannot listen, so only the native
+	// tests use this.
 	Listen []string
 	// NodeInfo is published to other nodes on request.
 	NodeInfo map[string]any
@@ -44,13 +45,15 @@ type Node struct {
 	start time.Time
 	log   Log
 
-	// mu guards closed, ping and forward, and keeps Stop from racing StartPing
-	// and StartForward: nothing may start on a stack that is being closed.
-	mu      sync.Mutex
-	closed  bool
-	stopped chan struct{} // closed once Stop has finished
-	ping    *pingSession
-	forward *forwardSession
+	// mu guards closed, peerOrder, ping and forward, and keeps Stop from
+	// racing StartPing and StartForward: nothing may start on a stack that is
+	// being closed.
+	mu        sync.Mutex
+	closed    bool
+	stopped   chan struct{} // closed once Stop has finished
+	peerOrder []string      // the peers, in the order they were added
+	ping      *pingSession
+	forward   *forwardSession
 
 	// stateMu guards forwardState, which the forward changes while Status
 	// reads it.
@@ -84,8 +87,12 @@ func New(opts Options, logFn Log) (*Node, error) {
 	for _, uri := range opts.Listen {
 		coreOpts = append(coreOpts, core.ListenAddress(uri))
 	}
+	var peerOrder []string
 	for _, uri := range opts.Peers {
 		coreOpts = append(coreOpts, core.Peer{URI: uri})
+		if u, err := url.Parse(uri); err == nil {
+			peerOrder = append(peerOrder, u.String())
+		}
 	}
 	c, err := core.New(cert, lg, coreOpts...)
 	if err != nil {
@@ -96,7 +103,15 @@ func New(opts Options, logFn Log) (*Node, error) {
 		c.Stop()
 		return nil, fmt.Errorf("create network stack: %w", err)
 	}
-	return &Node{core: c, stack: stack, key: key, start: time.Now(), log: logFn, stopped: make(chan struct{})}, nil
+	return &Node{
+		core:      c,
+		stack:     stack,
+		key:       key,
+		start:     time.Now(),
+		log:       logFn,
+		stopped:   make(chan struct{}),
+		peerOrder: peerOrder,
+	}, nil
 }
 
 // Identity describes the keys of the node and the addresses derived from them.
@@ -135,6 +150,7 @@ type Peer struct {
 	PublicKey string   `json:"publicKey,omitempty"`
 	Address   string   `json:"address,omitempty"` // Yggdrasil address of the peer node
 	Coords    []uint64 `json:"coords,omitempty"`
+	Cost      uint64   `json:"cost"` // the router's metric for the link, 0 while it is down
 	RXBytes   uint64   `json:"rxBytes"`
 	TXBytes   uint64   `json:"txBytes"`
 	LatencyMS float64  `json:"latencyMs"`
@@ -158,6 +174,9 @@ type Status struct {
 
 func (n *Node) Status() Status {
 	self := n.core.GetSelf()
+	n.mu.Lock()
+	added := slices.Clone(n.peerOrder)
+	n.mu.Unlock()
 	status := Status{
 		Running:        true,
 		Address:        n.Address(),
@@ -176,6 +195,7 @@ func (n *Node) Status() Status {
 			Inbound:   p.Inbound,
 			PublicKey: hex.EncodeToString(p.Key),
 			Coords:    p.Coords,
+			Cost:      p.Cost,
 			RXBytes:   p.RXBytes,
 			TXBytes:   p.TXBytes,
 			LatencyMS: float64(p.Latency.Microseconds()) / 1000,
@@ -192,8 +212,26 @@ func (n *Node) Status() Status {
 		}
 		status.Peers = append(status.Peers, peer)
 	}
+	orderPeers(status.Peers, added)
 	status.Forward = n.ForwardState()
 	return status
+}
+
+// orderPeers sorts the peers into the order they were added. The router reports
+// them from a map, in another order on every call; one it was not told of keeps
+// its relative place at the end.
+func orderPeers(peers []Peer, added []string) {
+	rank := make(map[string]int, len(added))
+	for i, uri := range added {
+		rank[uri] = i
+	}
+	position := func(uri string) int {
+		if i, ok := rank[uri]; ok {
+			return i
+		}
+		return len(added)
+	}
+	slices.SortStableFunc(peers, func(a, b Peer) int { return position(a.URI) - position(b.URI) })
 }
 
 // AddPeer adds a persistent peer; it is redialled whenever the link drops.
@@ -202,16 +240,54 @@ func (n *Node) AddPeer(uri string) error {
 	if err != nil {
 		return fmt.Errorf("invalid peer URI: %w", err)
 	}
-	return n.core.AddPeer(u, "")
+	if err := n.core.AddPeer(u, ""); err != nil {
+		return err
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !slices.Contains(n.peerOrder, u.String()) {
+		n.peerOrder = append(n.peerOrder, u.String())
+	}
+	return nil
 }
 
-// RemovePeer removes a peer from the list of persistent peers.
+// peerGoneWait bounds how long RemovePeer waits for the router to let a removed
+// peer go.
+const peerGoneWait = 5 * time.Second
+
+// RemovePeer removes a peer from the list of persistent peers. It returns once
+// the router has let the peer go, which takes it a moment, and no longer than
+// peerGoneWait: a dial that is slow to give up holds the peer a while longer.
 func (n *Node) RemovePeer(uri string) error {
 	u, err := url.Parse(uri)
 	if err != nil {
 		return fmt.Errorf("invalid peer URI: %w", err)
 	}
-	return n.core.RemovePeer(u, "")
+	if err := n.core.RemovePeer(u, ""); err != nil {
+		return err
+	}
+	// The router goes on reporting the peer until the goroutine dialling it
+	// gives up. Until then it keeps its place, and leaves the list from there
+	// rather than from the end, where a peer the node was not told of goes.
+	uri = u.String()
+	deadline := time.Now().Add(peerGoneWait)
+	for n.hasPeer(uri) && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.peerOrder = slices.DeleteFunc(n.peerOrder, func(added string) bool { return added == uri })
+	return nil
+}
+
+// hasPeer reports whether the router still lists the peer.
+func (n *Node) hasPeer(uri string) bool {
+	for _, p := range n.core.GetPeers() {
+		if p.URI == uri {
+			return true
+		}
+	}
+	return false
 }
 
 // DialTCP connects to address, which must be an "[ipv6]:port" literal:

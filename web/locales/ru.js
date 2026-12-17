@@ -9,6 +9,8 @@ window.yggdrasilLocales.ru = {
 
   status: {
     loading: "загружаем wasm…",
+    loadingProgress: "загружаем wasm… {loaded} из {total} МБ, {percent}%",
+    loadingUnknown: "загружаем wasm… {loaded} МБ",
     ready: "wasm готов",
     failed: "ошибка загрузки wasm: {error}",
     exited: "wasm завершил работу",
@@ -37,6 +39,7 @@ window.yggdrasilLocales.ru = {
     traffic: "RX / TX",
     latency: "Задержка",
     uptime: "Аптайм",
+    cost: "Стоимость",
     up: "подключён",
     connecting: "подключение",
     down: "ошибка: {error}",
@@ -62,7 +65,9 @@ window.yggdrasilLocales.ru = {
   },
 
   forward: {
-    title: "Forward",
+    title: "Forward TCP Port",
+    local: "Local",
+    remote: "Remote",
     start: "Запустить",
     stop: "Остановить",
     hint: "websocat запускается на этом компьютере. Он слушает WebSocket-адрес и локальный порт и передаёт ноде локальных клиентов по одному за раз:",

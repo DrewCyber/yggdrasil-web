@@ -5,8 +5,7 @@
 # Rebase a branch on new upstream commits, push, then run `make update-fork`.
 #
 #   make build        static site in build/web (the GitHub Pages artifact)
-#   make test         native tests: two nodes linked over WebSocket exchange pings and TCP
-#   make testpeer     native peer for exercising the browser build
+#   make test         native tests: two nodes linked over WebSocket exchange pings, TCP and a forward
 #   make serve        build, then serve build/web on http://127.0.0.1:8080
 #   make update-fork  move both pins to the heads of the forks' web branches
 
@@ -17,7 +16,7 @@ FORKS = github.com/yggdrasil-network/yggdrasil-go github.com/yggdrasil-network/y
 LDFLAGS = -s -w -X main.version=$(VERSION) -X main.upstreamVersion=$(UPSTREAM)
 OUT = build/web
 
-.PHONY: build test testpeer serve update-fork clean
+.PHONY: build test serve update-fork clean
 
 build:
 	mkdir -p $(OUT)
@@ -29,9 +28,6 @@ build:
 
 test:
 	$(GO) test ./...
-
-testpeer:
-	$(GO) build -o build/testpeer ./cmd/testpeer
 
 serve: build
 	python3 -m http.server 8080 --bind 127.0.0.1 --directory $(OUT)

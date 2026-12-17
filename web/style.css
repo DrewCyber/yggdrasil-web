@@ -42,6 +42,19 @@ h2 {
   letter-spacing: 0.04em;
 }
 
+/* How much of the wasm module has arrived, until the node is ready. */
+#loadBar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 0.6rem;
+  accent-color: var(--accent);
+}
+
+#loadBar[hidden] {
+  display: none;
+}
+
 .statusline {
   display: flex;
   gap: 1rem;
@@ -115,6 +128,29 @@ form.inline input {
 
 form.inline input[type="number"] {
   flex: 0 0 6rem;
+}
+
+/* An input with a caption of its own above it. The column may shrink to
+   nothing, so that two of them fit beside the button. */
+form.inline label.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 12rem;
+  gap: 0.2rem;
+}
+
+form.inline label.field > span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+form.inline label.field input {
+  width: 100%;
+  min-width: 0;
+}
+
+form.inline > button {
+  align-self: flex-end;
 }
 
 button,

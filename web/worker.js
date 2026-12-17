@@ -1,7 +1,7 @@
 // Hosts the Go WASM node and exposes it to the page over postMessage.
 //
 // Incoming:  { id, method, args }  -> a call of globalThis.yggdrasil[method]
-// Outgoing:  { id, result } | { id, error } | { type: "log" | "event" | "ready" | "exit" }
+// Outgoing:  { id, result } | { id, error } | { type: "log" | "event" | "load" | "ready" | "exit" }
 
 self.importScripts("wasm_exec.js");
 
@@ -25,22 +25,38 @@ async function boot() {
   go.exit = (code) => self.postMessage({ type: "exit", code });
 
   // The module is shipped gzipped; GitHub Pages serves .wasm uncompressed.
-  const moduleURL = new URL("./main.wasm", self.location.href);
-  let body;
-  if (typeof DecompressionStream === "function") {
-    const response = await fetch(new URL("./main.wasm.gz", self.location.href));
-    if (!response.ok) throw new Error(`fetch main.wasm.gz: HTTP ${response.status}`);
-    body = response.body.pipeThrough(new DecompressionStream("gzip"));
-  } else {
-    const response = await fetch(moduleURL);
-    if (!response.ok) throw new Error(`fetch main.wasm: HTTP ${response.status}`);
-    body = response.body;
-  }
+  const compressible = typeof DecompressionStream === "function";
+  const url = new URL(compressible ? "./main.wasm.gz" : "./main.wasm", self.location.href);
+  let body = await download(url);
+  if (compressible) body = body.pipeThrough(new DecompressionStream("gzip"));
   const { instance } = await WebAssembly.instantiateStreaming(
     new Response(body, { headers: { "Content-Type": "application/wasm" } }),
     go.importObject,
   );
   await go.run(instance);
+}
+
+// download fetches the module and reports how much of it has arrived, so that
+// the page can show the download: the module is several megabytes, and on a
+// slow link that takes a while.
+async function download(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`fetch ${url.pathname}: HTTP ${response.status}`);
+  const total = Number(response.headers.get("Content-Length")) || 0;
+  const reader = response.body.getReader();
+  let loaded = 0;
+  return new ReadableStream({
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) return controller.close();
+      loaded += value.byteLength;
+      self.postMessage({ type: "load", loaded, total });
+      controller.enqueue(value);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
 }
 
 boot().catch((err) => {

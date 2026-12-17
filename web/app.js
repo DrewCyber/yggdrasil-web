@@ -70,6 +70,7 @@ class NodeClient {
     this.seq = 0;
     this.onlog = () => {};
     this.onevent = () => {};
+    this.onload = () => {};
     this.onexit = () => {};
     this.ready = new Promise((resolve, reject) => {
       this.resolveReady = resolve;
@@ -83,6 +84,7 @@ class NodeClient {
     if (message.type === "ready") return this.resolveReady();
     if (message.type === "log") return this.onlog(message.level, message.line);
     if (message.type === "event") return this.onevent(message.event);
+    if (message.type === "load") return this.onload(message.loaded, message.total);
     if (message.type === "exit") return this.onexit(message);
     const pending = this.pending.get(message.id);
     if (!pending) return;
@@ -125,7 +127,11 @@ client.onlog = (level, line) => appendLog(level, line);
 client.onevent = (event) => {
   if (event.type === "ping") appendPingLine(event.data);
 };
+// The wasm module is several megabytes: the header shows how much of it has
+// arrived until the node is ready.
+client.onload = (loaded, total) => setLoadProgress(loaded, total);
 client.onexit = (message) => {
+  $("loadBar").hidden = true;
   setBadge(message.error ? "status.exitedWithError" : "status.exited", { error: message.error }, "bad");
   setRunning(false);
 };
@@ -134,11 +140,13 @@ client.ready
   .then(async () => {
     const info = await client.call("version");
     $("version").textContent = `${info.version} · yggdrasil-go ${info.upstream}`;
+    $("loadBar").hidden = true;
     setBadge("status.ready", {}, "ok");
     $("start").disabled = false;
     renderPeers(savedPeerRows());
   })
   .catch((err) => {
+    $("loadBar").hidden = true;
     setBadge("status.failed", { error: err.message }, "bad");
     appendLog("error", String(err));
   });
@@ -340,6 +348,7 @@ function peerRow(peer) {
     cell(peer.up ? `${fmtBytes(peer.rxBytes)} / ${fmtBytes(peer.txBytes)}` : "—"),
     cell(peer.up ? t("units.ms", { value: peer.latencyMs.toFixed(1) }) : "—"),
     cell(peer.uptime || "—"),
+    cell(peer.up ? String(peer.cost) : "—"),
   );
   const ping = document.createElement("button");
   ping.textContent = t("peers.ping");
@@ -370,7 +379,7 @@ function peerState(peer) {
 function emptyRow() {
   const row = document.createElement("tr");
   const td = document.createElement("td");
-  td.colSpan = 6;
+  td.colSpan = 7;
   td.className = "muted";
   td.textContent = t("peers.empty");
   row.append(td);
@@ -450,6 +459,29 @@ function setBadge(key, params = {}, kind = "") {
 function renderBadge() {
   $("wasmStatus").textContent = t(badge.key, badge.params);
   $("wasmStatus").className = `badge ${badge.kind}`;
+}
+
+// setLoadProgress shows how much of the wasm module has arrived. Without a
+// size from the server there is no percentage: the bar runs on its own, and
+// only the amount so far is written.
+function setLoadProgress(loaded, total) {
+  const bar = $("loadBar");
+  bar.hidden = false;
+  let percent = 0;
+  if (total) {
+    percent = Math.min(100, (100 * loaded) / total);
+    bar.value = percent;
+  } else {
+    bar.removeAttribute("value");
+  }
+  setBadge(
+    total ? "status.loadingProgress" : "status.loadingUnknown",
+    { loaded: megabytes(loaded), total: megabytes(total), percent: Math.floor(percent) },
+  );
+}
+
+function megabytes(bytes) {
+  return (bytes / 1e6).toFixed(1);
 }
 
 function appendLog(level, line) {

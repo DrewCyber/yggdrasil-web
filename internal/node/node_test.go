@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -213,6 +214,59 @@ func TestTCPBetweenNodes(t *testing.T) {
 	if string(received) != payload {
 		t.Fatalf("read back %q, want %q", received, payload)
 	}
+}
+
+// TestPeersKeepTheirOrder checks that Status lists the peers in the order they
+// were added, even though the router reports them from a map.
+func TestPeersKeepTheirOrder(t *testing.T) {
+	n, err := New(Options{}, func(string, string) {})
+	if err != nil {
+		t.Fatalf("start node: %v", err)
+	}
+	t.Cleanup(func() { _ = n.Stop() })
+
+	added := []string{"ws://127.0.0.1:3", "ws://127.0.0.1:1", "ws://127.0.0.1:2"}
+	for _, uri := range added {
+		if err := n.AddPeer(uri); err != nil {
+			t.Fatalf("add peer %s: %v", uri, err)
+		}
+	}
+	if got := peerURIs(n); !slices.Equal(got, added) {
+		t.Fatalf("the peers are listed as %v, want the order they were added in: %v", got, added)
+	}
+
+	if err := n.RemovePeer(added[0]); err != nil {
+		t.Fatalf("remove peer %s: %v", added[0], err)
+	}
+	added = append(added[1:], "ws://127.0.0.1:4")
+	if err := n.AddPeer(added[2]); err != nil {
+		t.Fatalf("add peer %s: %v", added[2], err)
+	}
+	if got := peerURIs(n); !slices.Equal(got, added) {
+		t.Fatalf("the peers are listed as %v, want %v", got, added)
+	}
+}
+
+func peerURIs(n *Node) []string {
+	var uris []string
+	for _, peer := range n.Status().Peers {
+		uris = append(uris, peer.URI)
+	}
+	return uris
+}
+
+// TestStatusReportsLinkCost checks that a peer which is up is reported with
+// the router's cost for it and with the address of the node behind it.
+func TestStatusReportsLinkCost(t *testing.T) {
+	a, b := linkedPair(t)
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		for _, peer := range a.Status().Peers {
+			if peer.Up && peer.Cost > 0 && peer.Address == b.Address() {
+				return
+			}
+		}
+	}
+	t.Fatalf("the linked peer is not reported with a cost and the address %s: %+v", b.Address(), a.Status().Peers)
 }
 
 // bounce answers every connection with the same bytes it receives.
