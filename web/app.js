@@ -58,6 +58,8 @@ function applyLanguage() {
   }
   renderBadge();
   setPinging();
+  renderForward();
+  renderForwardCommand();
   renderPeers(running && status ? status.peers : savedPeerRows());
 }
 
@@ -217,6 +219,30 @@ function pingAddress(address) {
   $("pingForm").requestSubmit();
 }
 
+// One button again: it submits the form and starts the forward, and ends the
+// forward while one runs.
+$("forwardToggle").onclick = () => {
+  if (!status?.forward) return;
+  client.call("forwardStop").then(refresh, (err) => appendLog("error", `stop forward: ${err.message}`));
+};
+
+$("forwardForm").onsubmit = async (event) => {
+  event.preventDefault();
+  if (status?.forward) return;
+  try {
+    status = await client.call("forwardStart", {
+      url: $("forwardURL").value.trim(),
+      target: $("forwardTarget").value.trim(),
+    });
+    renderForward();
+  } catch (err) {
+    appendLog("error", `start forward: ${err.message}`);
+  }
+};
+
+// The command in the card follows the WebSocket address in the form.
+$("forwardURL").addEventListener("input", renderForwardCommand);
+
 async function removePeer(uri) {
   try {
     if (running) await client.call("removePeer", { uri });
@@ -240,6 +266,7 @@ async function refresh() {
     $("uptime").textContent = status.uptime;
     $("counts").textContent = `${status.sessions} / ${status.paths}`;
     renderPeers(status.peers);
+    renderForward();
   } catch (err) {
     appendLog("error", `status: ${err.message}`);
   }
@@ -259,8 +286,32 @@ function setRunning(value) {
     pinging = false;
     $("uptime").textContent = $("counts").textContent = "—";
     renderPeers(savedPeerRows());
+    renderForward();
   }
   setPinging();
+}
+
+// The forward is shown as the node reports it; nothing shows while none runs.
+function renderForward() {
+  const forward = running ? status?.forward : null;
+  const button = $("forwardToggle");
+  button.disabled = !running;
+  button.textContent = t(forward ? "forward.stop" : "forward.start");
+  button.classList.toggle("stop", Boolean(forward));
+  const line = $("forwardState");
+  line.classList.toggle("bad", forward?.state === "retrying");
+  if (!forward) line.textContent = "";
+  else if (forward.state === "session") line.textContent = t("forward.session");
+  else if (forward.state === "retrying") line.textContent = t("forward.retrying", { url: forward.url });
+  else line.textContent = t("forward.waiting", { sessions: forward.sessions });
+}
+
+// The websocat command to run, filled in from the WebSocket address in the
+// form. The local port is an example: websocat takes any.
+function renderForwardCommand() {
+  const url = $("forwardURL").value.trim() || "ws://127.0.0.1:9002";
+  const listen = url.replace(/^wss?:\/\//, (scheme) => (scheme === "wss://" ? "wss-l:" : "ws-l:"));
+  $("forwardCommand").textContent = `websocat -b ${listen} tcp-l:127.0.0.1:8081\ncurl http://127.0.0.1:8081/\n`;
 }
 
 function setPinging() {

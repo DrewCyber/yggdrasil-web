@@ -79,6 +79,25 @@
     </section>
 
     <section class="card">
+      <h2 data-i18n="forward.title">Forward</h2>
+      <form id="forwardForm" class="inline">
+        <input id="forwardURL" placeholder="ws://127.0.0.1:9002" required spellcheck="false">
+        <input id="forwardTarget" placeholder="[200:…]:80" required spellcheck="false">
+        <button id="forwardToggle" disabled>Start</button>
+      </form>
+      <p class="muted small" data-i18n="forward.hint">
+        websocat runs on this computer. It listens on the WebSocket address and on a local port,
+        and hands the node one local client at a time:
+      </p>
+      <pre class="term command" id="forwardCommand"></pre>
+      <p class="muted small" data-i18n="forward.limits">
+        One client at a time: another that connects meanwhile is refused. A service that speaks
+        before the client does is not reached.
+      </p>
+      <p id="forwardState" class="state" aria-live="polite"></p>
+    </section>
+
+    <section class="card">
       <h2 data-i18n="log.title">Log</h2>
       <pre id="log" class="term"></pre>
     </section>

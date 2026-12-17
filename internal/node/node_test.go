@@ -173,8 +173,8 @@ func TestStartPingRejectsOtherAddresses(t *testing.T) {
 }
 
 // TestTCPBetweenNodes exchanges bytes over a TCP connection between the two
-// Yggdrasil addresses through the network stacks. The browser build has no
-// TCP feature yet; port forwarding will build on this path.
+// Yggdrasil addresses through the network stacks. The browser build exposes
+// this path as the forward; the tests use it through a listening socket.
 func TestTCPBetweenNodes(t *testing.T) {
 	a, b := linkedPair(t)
 	target := net.JoinHostPort(b.Address(), "8080")
@@ -183,18 +183,7 @@ func TestTCPBetweenNodes(t *testing.T) {
 		t.Fatalf("listen on %s: %v", target, err)
 	}
 	defer ln.Close()
-	go func() {
-		for {
-			conn, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			go func() {
-				defer conn.Close()
-				_, _ = io.Copy(conn, conn)
-			}()
-		}
-	}()
+	go bounce(ln)
 
 	// The path between the nodes can take a moment to form.
 	var conn net.Conn
@@ -223,6 +212,20 @@ func TestTCPBetweenNodes(t *testing.T) {
 	}
 	if string(received) != payload {
 		t.Fatalf("read back %q, want %q", received, payload)
+	}
+}
+
+// bounce answers every connection with the same bytes it receives.
+func bounce(ln net.Listener) {
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		go func() {
+			defer conn.Close()
+			_, _ = io.Copy(conn, conn)
+		}()
 	}
 }
 

@@ -42,12 +42,20 @@ type Node struct {
 	stack *netstack.YggdrasilNetstack
 	key   ed25519.PrivateKey
 	start time.Time
+	log   Log
 
-	// mu guards closed and ping, and keeps Stop from racing StartPing: a
-	// session must not start on a stack that is being closed.
-	mu     sync.Mutex
-	closed bool
-	ping   *pingSession
+	// mu guards closed, ping and forward, and keeps Stop from racing StartPing
+	// and StartForward: nothing may start on a stack that is being closed.
+	mu      sync.Mutex
+	closed  bool
+	stopped chan struct{} // closed once Stop has finished
+	ping    *pingSession
+	forward *forwardSession
+
+	// stateMu guards forwardState, which the forward changes while Status
+	// reads it.
+	stateMu      sync.Mutex
+	forwardState *Forward
 }
 
 // New starts a node. Call Stop to shut it down.
@@ -88,7 +96,7 @@ func New(opts Options, logFn Log) (*Node, error) {
 		c.Stop()
 		return nil, fmt.Errorf("create network stack: %w", err)
 	}
-	return &Node{core: c, stack: stack, key: key, start: time.Now()}, nil
+	return &Node{core: c, stack: stack, key: key, start: time.Now(), log: logFn, stopped: make(chan struct{})}, nil
 }
 
 // Identity describes the keys of the node and the addresses derived from them.
@@ -136,15 +144,16 @@ type Peer struct {
 
 // Status is a point-in-time view of the node for display and diagnostics.
 type Status struct {
-	Running        bool   `json:"running"`
-	Address        string `json:"address,omitempty"`
-	Subnet         string `json:"subnet,omitempty"`
-	PublicKey      string `json:"publicKey,omitempty"`
-	Uptime         string `json:"uptime,omitempty"`
-	Peers          []Peer `json:"peers"`
-	Sessions       int    `json:"sessions"`
-	Paths          int    `json:"paths"`
-	RoutingEntries uint64 `json:"routingEntries"`
+	Running        bool     `json:"running"`
+	Address        string   `json:"address,omitempty"`
+	Subnet         string   `json:"subnet,omitempty"`
+	PublicKey      string   `json:"publicKey,omitempty"`
+	Uptime         string   `json:"uptime,omitempty"`
+	Peers          []Peer   `json:"peers"`
+	Sessions       int      `json:"sessions"`
+	Paths          int      `json:"paths"`
+	RoutingEntries uint64   `json:"routingEntries"`
+	Forward        *Forward `json:"forward,omitempty"` // the forwarded port, if one runs
 }
 
 func (n *Node) Status() Status {
@@ -183,6 +192,7 @@ func (n *Node) Status() Status {
 		}
 		status.Peers = append(status.Peers, peer)
 	}
+	status.Forward = n.ForwardState()
 	return status
 }
 
@@ -223,19 +233,36 @@ func (n *Node) ListenTCP(address string) (net.Listener, error) {
 	return n.stack.ListenTCP(addr)
 }
 
-// Stop ends a ping session if one runs, then closes the network stack and the
-// router. It is safe to call twice.
+// Stop ends a ping session if one runs and the forward, then closes the network
+// stack and the router. It is safe to call twice: the second call waits for
+// the first to finish.
 func (n *Node) Stop() error {
 	n.mu.Lock()
-	defer n.mu.Unlock()
 	if n.closed {
+		n.mu.Unlock()
+		<-n.stopped
 		return nil
 	}
 	n.closed = true
 	n.stopPingLocked()
+	forward := n.stopForwardLocked()
+	n.mu.Unlock()
+
+	// A forward may still be letting a client go through the stack.
+	if forward != nil {
+		<-forward.released
+	}
 	n.stack.Close()
 	n.core.Stop()
+	close(n.stopped)
 	return nil
+}
+
+// logf reports through the logger given to New, if any.
+func (n *Node) logf(level, format string, args ...any) {
+	if n.log != nil {
+		n.log(level, fmt.Sprintf(format, args...))
+	}
 }
 
 func parseTCPAddress(address string) (*net.TCPAddr, error) {

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"syscall/js"
 	"time"
@@ -41,6 +42,8 @@ func Install(version, upstreamVersion string) {
 	bind("pingStop", pingStop)
 	// ping settles only once its session has ended.
 	api.Set("ping", promise(ping))
+	bind("forwardStart", forwardStart)
+	bind("forwardStop", forwardStop)
 
 	js.Global().Set("yggdrasil", api)
 	if ready := js.Global().Get("yggdrasilReady"); ready.Type() == js.TypeFunction {
@@ -173,6 +176,37 @@ func pingStop([]js.Value) (any, error) {
 	}
 	n.StopPing()
 	return true, nil
+}
+
+// forwardStart forwards a local TCP port through the node: the websocat at
+// url offers the node each client it gets on that port, and the node connects
+// the client to target, an "[address]:port" on the Yggdrasil network.
+func forwardStart(args []js.Value) (any, error) {
+	var in struct {
+		URL    string `json:"url"`
+		Target string `json:"target"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	n := running()
+	if n == nil {
+		return nil, errors.New("the node is not running")
+	}
+	opts := node.ForwardOptions{URL: strings.TrimSpace(in.URL), Target: strings.TrimSpace(in.Target)}
+	if err := n.StartForward(opts); err != nil {
+		return nil, err
+	}
+	return n.Status(), nil
+}
+
+func forwardStop([]js.Value) (any, error) {
+	n := running()
+	if n == nil {
+		return nil, errors.New("the node is not running")
+	}
+	n.StopForward()
+	return n.Status(), nil
 }
 
 func running() *node.Node {

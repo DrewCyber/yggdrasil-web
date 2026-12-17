@@ -6,8 +6,9 @@ stack (gVisor netstack, as in [yggstack](https://github.com/yggdrasil-network/yg
 in place of a TUN device. No install, no privileges; it is a static site.
 
 **Status: spike.** The node starts, keeps an identity, peers over WebSocket,
-pings other nodes and carries TCP over Yggdrasil. Port forwarding and exposure
-through websocat are the next step and are not here yet.
+pings other nodes and forwards a local TCP port to the network through an
+unmodified websocat. Exposing a local service on the node's address is not
+here yet.
 
 ## What it does
 
@@ -19,8 +20,9 @@ through websocat are the next step and are not here yet.
   summary at the end. The first probe to an address the node has not talked to
   yet usually times out while the route to it is found. Each connected peer
   shows the Yggdrasil address derived from its key, with a **Ping** button.
-- Serves TCP from the node's Yggdrasil address and dials other nodes through the
-  network stack. The page has no TCP feature yet; the native tests cover it.
+- Forwards a local TCP port to an address on the network through an unmodified
+  websocat; see below. It also serves TCP from the node's own address, which
+  the native tests cover.
 - `cmd/testpeer` is a native peer with a WebSocket listener that answers pings,
   for exercising the browser build.
 - Speaks English and Russian. The switch sits in the top right corner, the
@@ -64,6 +66,36 @@ GitHub Pages is served over https, which leaves two kinds of peers:
 A `ws://` listener in yggdrasil-go only accepts its own origin; add
 `?origin=*` to the listener for browser clients. WebSocket peers need to speak
 the `ygg-ws` subprotocol, which yggdrasil-go and Yggdrasil-ng both do.
+
+## Forwarding a TCP port
+
+A local program can reach a service on the Yggdrasil network through the node
+with the stock [websocat](https://github.com/vi/websocat), unmodified. Fill in
+the **Forward** card with the WebSocket address websocat listens on and the
+`[address]:port` of the service, start it, then run the command the card shows:
+
+```sh
+websocat -b ws-l:127.0.0.1:9002 tcp-l:127.0.0.1:8081
+curl http://127.0.0.1:8081/
+```
+
+websocat holds the local port for one client at a time and pairs each client
+with a connection the node keeps open to it. The node connects the client to
+the service when the client's first bytes arrive, copies both ways until either
+side closes, and opens the next connection at once. What follows from that:
+
+- Clients are served one at a time. Another that connects meanwhile is
+  refused; retry it once the first is done.
+- A service that speaks before the client does is never connected to.
+- An HTTP request arrives with `Host: 127.0.0.1:8081`. A server that cares
+  wants `curl -H "Host: [address]:port"`.
+- websocat does not read a connection until it has a client for it, so it
+  answers no close on one that waits. The node therefore leaves such a
+  connection alone when the forward or the node is stopped, and lets go of
+  the one client websocat later pairs with it. After the page is reloaded the
+  first client is lost the same way: retry it.
+- Leave out `-E`: with it websocat drops a client before the last bytes of a
+  reply have reached it.
 
 ## Staying current with upstream
 

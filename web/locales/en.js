@@ -61,6 +61,17 @@ window.yggdrasilLocales.en = {
     reason: { completed: "completed", stopped: "stopped", error: "error" },
   },
 
+  forward: {
+    title: "Forward",
+    start: "Start",
+    stop: "Stop",
+    hint: "websocat runs on this computer. It listens on the WebSocket address and on a local port, and hands the node one local client at a time:",
+    limits: "One client at a time: another that connects meanwhile is refused. A service that speaks before the client does is not reached.",
+    waiting: "Waiting for a client; {sessions} served.",
+    session: "Serving a client.",
+    retrying: "websocat is not reachable at {url}; retrying.",
+  },
+
   units: { ms: "{value} ms" },
   log: { title: "Log" },
 };

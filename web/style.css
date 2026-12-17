@@ -225,6 +225,19 @@ pre#pingOut {
   overflow: auto;
 }
 
+pre.command {
+  min-height: 0;
+  margin-bottom: 0.75rem;
+}
+
+p.state {
+  margin: 0;
+}
+
+p.state.bad {
+  color: var(--bad);
+}
+
 pre#log {
   height: 16rem;
   overflow: auto;
