@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yggdrasil Web Node</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <h1>Yggdrasil Web Node <span class="muted">spike</span></h1>
+    <div class="statusline">
+      <code id="version" class="muted"></code>
+      <span id="wasmStatus" class="badge">loading wasm…</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Node</h2>
+      <dl class="kv">
+        <dt>Address</dt><dd><code id="address">—</code></dd>
+        <dt>Subnet</dt><dd><code id="subnet">—</code></dd>
+        <dt>Public key</dt><dd><code id="publicKey">—</code></dd>
+        <dt>Uptime</dt><dd id="uptime">—</dd>
+        <dt>Sessions / paths</dt><dd id="counts">—</dd>
+      </dl>
+      <div class="actions">
+        <button id="start" disabled>Start</button>
+        <button id="stop" disabled>Stop</button>
+        <button id="newIdentity" class="danger">New identity</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Peers</h2>
+      <form id="peerForm" class="inline">
+        <input id="peerInput" placeholder="ws://127.0.0.1:9001/token" required spellcheck="false">
+        <button>Add</button>
+      </form>
+      <p class="muted small">
+        The browser can only open <code>ws://</code> and <code>wss://</code>. Peers with a self-signed
+        certificate are reachable through a local websocat gateway.
+      </p>
+      <table id="peerTable">
+        <thead><tr><th>URI</th><th>State</th><th>RX / TX</th><th>Latency</th><th>Uptime</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>TCP echo test</h2>
+      <form id="echoForm" class="inline">
+        <input id="echoAddress" placeholder="[200:…]:8080" required spellcheck="false">
+        <input id="echoPayload" value="hello from the browser" required>
+        <button>Send</button>
+      </form>
+      <p id="echoResult"></p>
+    </section>
+
+    <section class="card">
+      <h2>Log</h2>
+      <pre id="log"></pre>
+    </section>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>
