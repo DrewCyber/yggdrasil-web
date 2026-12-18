@@ -61,6 +61,8 @@ window.yggdrasilLocales.ru = {
     timeout: "seq={seq} таймаут",
     error: "ошибка: {error}",
     failed: "не удалось: {error}",
+    resolving: "ищем {name}…",
+    resolved: "{name} — это {addresses}",
     rtt: "{min} / {avg} / {max} мс",
     noReplies: "нет ответов",
     summary: "отправлено {sent}, получено {received}, потерь {loss}%, {rtt} мин / ср / макс, {reason}",
@@ -111,5 +113,5 @@ window.yggdrasilLocales.ru = {
   copy: { copy: "Копировать", copied: "Скопировано" },
 
   units: { ms: "{value} мс" },
-  log: { title: "Журнал" },
+  log: { title: "Журнал", clear: "Очистить" },
 };

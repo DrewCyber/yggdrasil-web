@@ -45,6 +45,7 @@ func Install(version, upstreamVersion string) {
 	bind("forwardStart", forwardStart)
 	bind("forwardStop", forwardStop)
 	bind("fetch", fetch)
+	bind("resolve", resolve)
 
 	js.Global().Set("yggdrasil", api)
 	if ready := js.Global().Get("yggdrasilReady"); ready.Type() == js.TypeFunction {
@@ -232,6 +233,22 @@ func fetch(args []js.Value) (any, error) {
 		Headers: in.Headers,
 		Body:    in.Body,
 	})
+}
+
+// resolve gives the addresses of a name on the network, as node.Resolve
+// finds them.
+func resolve(args []js.Value) (any, error) {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	n := running()
+	if n == nil {
+		return nil, errors.New("the node is not running")
+	}
+	return n.Resolve(in.Name)
 }
 
 func running() *node.Node {

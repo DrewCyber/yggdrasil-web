@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,25 +98,8 @@ func TestFetchBetweenNodes(t *testing.T) {
 // TestFetchResolvesNamesOnTheNetwork fetches a page by name: the node asks
 // the DNS server it was given, which is on the network too.
 func TestFetchResolvesNamesOnTheNetwork(t *testing.T) {
-	log := func(level, line string) {}
-	listen := "ws://127.0.0.1:" + freePort(t) + "?origin=*"
-	b, err := New(Options{Listen: []string{listen}}, log)
-	if err != nil {
-		t.Fatalf("start listener node: %v", err)
-	}
-	t.Cleanup(func() { _ = b.Stop() })
-	resolver := newTestDNS(t, b)
+	a, b, resolver := resolvingPair(t)
 	site := newTestSite(t, b)
-
-	a, err := New(Options{DNS: []string{resolver.url()}}, log)
-	if err != nil {
-		t.Fatalf("start client node: %v", err)
-	}
-	t.Cleanup(func() { _ = a.Stop() })
-	if err := a.AddPeer(strings.SplitN(listen, "?", 2)[0]); err != nil {
-		t.Fatalf("add peer: %v", err)
-	}
-	waitForLink(t, a)
 
 	_, port, _ := net.SplitHostPort(strings.TrimPrefix(site.url, "http://"))
 	named := "http://howto.ygg:" + port + "/page"
@@ -133,15 +117,88 @@ func TestFetchResolvesNamesOnTheNetwork(t *testing.T) {
 		t.Errorf("the resolver was asked %d times, want once", asked)
 	}
 
-	_, err = a.Fetch(HTTPRequest{URL: "http://nobody.ygg:" + port + "/page"})
+	_, err := a.Fetch(HTTPRequest{URL: "http://nobody.ygg:" + port + "/page"})
 	var dnsErr *net.DNSError
 	if !errors.As(err, &dnsErr) || !dnsErr.IsNotFound {
 		t.Errorf("fetching a name nobody knows gave %v, want not found", err)
 	}
 
-	if _, err := New(Options{DNS: []string{"127.0.0.1"}}, log); !errors.Is(err, errNotOnNetwork) {
+	if _, err := New(Options{DNS: []string{"127.0.0.1"}}, func(level, line string) {}); !errors.Is(err, errNotOnNetwork) {
 		t.Errorf("a DNS server off the network gave %v, want a refusal", err)
 	}
+}
+
+// TestResolve asks for names as the page's ping does: a name of the network
+// comes back as addresses on it, and nothing else does.
+func TestResolve(t *testing.T) {
+	a, b, resolver := resolvingPair(t)
+
+	for name, want := range map[string][]string{
+		"howto.ygg":     {b.Address()},
+		"HOWTO.ygg.":    {b.Address()},
+		"200:261e::1":   {"200:261e::1"},
+		"[200:261e::1]": {"200:261e::1"},
+	} {
+		got, err := a.Resolve(name)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("resolve %q gave %v, %v; want %v", name, got, err, want)
+		}
+	}
+
+	var dnsErr *net.DNSError
+	if _, err := a.Resolve("nobody.ygg"); !errors.As(err, &dnsErr) || !dnsErr.IsNotFound {
+		t.Errorf("resolving a name nobody knows gave %v, want not found", err)
+	}
+	for _, name := range []string{"elsewhere.ygg", "1.2.3.4", "::1"} {
+		if _, err := a.Resolve(name); !errors.Is(err, errNotOnNetwork) {
+			t.Errorf("resolving %s, which is off the network, gave %v; want a refusal", name, err)
+		}
+	}
+	for _, name := range []string{"", "  ", "not a name"} {
+		if _, err := a.Resolve(name); err == nil {
+			t.Errorf("resolving %q was accepted", name)
+		}
+	}
+	// A name is remembered once it has been answered.
+	before := resolver.asked()
+	if _, err := a.Resolve("howto.ygg"); err != nil {
+		t.Errorf("resolve howto.ygg again: %v", err)
+	}
+	if asked := resolver.asked(); asked != before {
+		t.Errorf("the resolver was asked %d more times for a name it had answered", asked-before)
+	}
+
+	if err := a.Stop(); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	if _, err := a.Resolve("howto.ygg"); err == nil {
+		t.Error("a stopped node resolved a name")
+	}
+}
+
+// resolvingPair links two nodes, the first of which resolves names through a
+// DNS server on the second, and waits for the link to come up.
+func resolvingPair(t *testing.T) (a, b *Node, resolver *testDNS) {
+	t.Helper()
+	log := func(level, line string) {}
+	listen := "ws://127.0.0.1:" + freePort(t) + "?origin=*"
+	b, err := New(Options{Listen: []string{listen}}, log)
+	if err != nil {
+		t.Fatalf("start listener node: %v", err)
+	}
+	t.Cleanup(func() { _ = b.Stop() })
+	resolver = newTestDNS(t, b)
+
+	a, err = New(Options{DNS: []string{resolver.url()}}, log)
+	if err != nil {
+		t.Fatalf("start client node: %v", err)
+	}
+	t.Cleanup(func() { _ = a.Stop() })
+	if err := a.AddPeer(strings.SplitN(listen, "?", 2)[0]); err != nil {
+		t.Fatalf("add peer: %v", err)
+	}
+	waitForLink(t, a)
+	return a, b, resolver
 }
 
 func TestIsOnNetwork(t *testing.T) {
@@ -162,7 +219,8 @@ func TestIsOnNetwork(t *testing.T) {
 	}
 }
 
-// testDNS answers every question with the node's address, and counts them.
+// testDNS answers for howto.ygg with the node's address, for elsewhere.ygg
+// with one off the network, and counts the questions.
 type testDNS struct {
 	conn    net.PacketConn
 	address [16]byte
@@ -220,10 +278,21 @@ func (s *testDNS) serve() {
 			},
 			Questions: query.Questions,
 		}
-		if question.Name.String() == "howto.ygg." {
+		var answer net.IP
+		switch strings.ToLower(question.Name.String()) {
+		case "howto.ygg.":
+			answer = s.address[:]
+		case "elsewhere.ygg.":
+			answer = net.ParseIP("2001:db8::1")
+		}
+		// Any other name is answered with no address, as a server that knows
+		// no such name would.
+		if answer != nil {
+			var bytes [16]byte
+			copy(bytes[:], answer.To16())
 			response.Answers = []dnsmessage.Resource{{
 				Header: dnsmessage.ResourceHeader{Name: question.Name, Type: dnsmessage.TypeAAAA, Class: dnsmessage.ClassINET, TTL: 60},
-				Body:   &dnsmessage.AAAAResource{AAAA: s.address},
+				Body:   &dnsmessage.AAAAResource{AAAA: bytes},
 			}}
 		}
 		wire, err := response.Pack()

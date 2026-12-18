@@ -22,6 +22,17 @@
              disabled data-i18n-title="browser.address">
     </form>
     <button type="button" id="bookmarkPage" class="quiet star" data-i18n-title="start.add" aria-pressed="false" disabled>☆</button>
+    <button type="button" id="pingButton" class="quiet icon" data-i18n-title="ping.title" aria-expanded="false" disabled>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path d="M1 8h3l2.5-5.5 3 11L12 8h3" fill="none" stroke="currentColor" stroke-width="1.6"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <button type="button" id="logButton" class="quiet icon" data-i18n-title="log.title" aria-expanded="false">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </button>
 
     <span id="wasmStatus" class="badge">loading wasm…</span>
 
@@ -66,6 +77,36 @@
       </section>
     </main>
 
+    <section id="pingPopover" class="popover" role="dialog" data-i18n-aria-label="ping.title" hidden>
+      <div class="drawerHead">
+        <h2 data-i18n="ping.title">Ping</h2>
+        <button type="button" id="closePing" class="quiet" data-i18n-title="close">×</button>
+      </div>
+      <form id="pingForm" class="inline">
+        <input id="pingAddress" placeholder="200:… or howto.ygg" required spellcheck="false" autocomplete="off">
+        <input id="pingCount" type="number" min="0" max="100" step="1" value="4"
+               title="Probes to send; 0 keeps pinging until stopped" data-i18n-title="ping.count">
+        <button id="pingToggle" disabled>Ping</button>
+      </form>
+      <p id="pingStatus" class="state small" aria-live="polite"></p>
+      <pre id="pingOut" class="term" aria-live="polite"></pre>
+      <p class="muted small" data-i18n="ping.hint">
+        ICMPv6 echo requests sent through the node. The first probe to an address the node has not
+        talked to yet is usually lost while the route to it is found.
+      </p>
+    </section>
+
+    <section id="logSheet" class="sheet" role="dialog" data-i18n-aria-label="log.title" hidden>
+      <div class="drawerHead">
+        <h2 data-i18n="log.title">Log</h2>
+        <div class="actions">
+          <button type="button" id="clearLog" class="quiet" data-i18n="log.clear">Clear</button>
+          <button type="button" id="closeLog" class="quiet" data-i18n-title="close">×</button>
+        </div>
+      </div>
+      <pre id="log" class="term"></pre>
+    </section>
+
     <aside id="nodePanel" class="drawer" data-i18n-aria-label="node.title" hidden>
       <div class="drawerHead">
         <h2 data-i18n="node.title">Node</h2>
@@ -90,21 +131,6 @@
           The browser can only open <code>ws://</code> and <code>wss://</code>. Peers with a self-signed
           certificate are reachable through a local websocat gateway.
         </p>
-      </section>
-
-      <section class="card">
-        <h2 data-i18n="ping.title">Ping</h2>
-        <form id="pingForm" class="inline">
-          <input id="pingAddress" placeholder="200:…" required spellcheck="false">
-          <input id="pingCount" type="number" min="0" max="100" step="1" value="4"
-                 title="Probes to send; 0 keeps pinging until stopped" data-i18n-title="ping.count">
-          <button id="pingToggle" disabled>Ping</button>
-        </form>
-        <p class="muted small" data-i18n="ping.hint">
-          ICMPv6 echo requests sent through the node. The first probe to an address the node has not
-          talked to yet is usually lost while the route to it is found.
-        </p>
-        <pre id="pingOut" class="term" aria-live="polite"></pre>
       </section>
 
       <details class="more">
@@ -156,10 +182,6 @@
         </section>
       </details>
 
-      <section class="card">
-        <h2 data-i18n="log.title">Log</h2>
-        <pre id="log" class="term"></pre>
-      </section>
       <footer class="drawerFoot">
         <div class="languages">
           <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>

@@ -398,6 +398,76 @@ button.quiet:hover:not(:disabled) {
   color: var(--text);
 }
 
+/* A button in the bar that stands for a picture alone. */
+button.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.2rem;
+  padding: 0.3rem 0.5rem;
+  line-height: 1;
+}
+
+#pingButton.on {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+/* The ping's window, under the bar's button that brings it out. */
+.popover {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 11;
+  width: min(26rem, calc(100% - 1rem));
+  max-height: calc(100% - 1rem);
+  overflow: auto;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.45);
+}
+
+.popover .drawerHead {
+  margin-bottom: 0.75rem;
+}
+
+#pingStatus {
+  margin: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+
+#pingStatus.bad {
+  color: var(--bad);
+}
+
+/* The log, along the bottom of the page. */
+.sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  height: min(18rem, 60%);
+  padding: 0.75rem 1rem 1rem;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 0.45);
+}
+
+.sheet .drawerHead {
+  margin-bottom: 0.5rem;
+}
+
+.sheet pre#log {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
 /* The node's panel, over the right of the page. */
 .drawer {
   position: absolute;
@@ -638,10 +708,6 @@ p.state.bad {
   color: var(--bad);
 }
 
-pre#log {
-  height: 14rem;
-  overflow: auto;
-}
 
 @media (max-width: 46rem) {
   .brand {

@@ -182,6 +182,44 @@ func (n *Node) dialYgg(ctx context.Context, _, address string) (net.Conn, error)
 	return nil, errors.Join(errs...)
 }
 
+// Resolve returns the addresses of a name as the network's own DNS servers
+// know it; a literal address stands for itself. Only addresses on the network
+// come back: a name which has none is not on it.
+func (n *Node) Resolve(name string) ([]string, error) {
+	n.mu.Lock()
+	closed := n.closed
+	n.mu.Unlock()
+	if closed {
+		return nil, errors.New("the node is stopped")
+	}
+	name = strings.TrimSuffix(strings.Trim(strings.TrimSpace(name), "[]"), ".")
+	if name == "" {
+		return nil, errors.New("a name is required")
+	}
+	if ip := net.ParseIP(name); ip != nil {
+		if !isOnNetwork(ip) {
+			return nil, fmt.Errorf("%s %w", name, errNotOnNetwork)
+		}
+		return []string{ip.String()}, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+	defer cancel()
+	addresses, err := n.dns.lookup(ctx, name)
+	if err != nil {
+		return nil, describeFetchError(err)
+	}
+	var found []string
+	for _, ip := range addresses {
+		if isOnNetwork(ip) {
+			found = append(found, ip.String())
+		}
+	}
+	if len(found) == 0 {
+		return nil, fmt.Errorf("%s %w", name, errNotOnNetwork)
+	}
+	return found, nil
+}
+
 // isOnNetwork reports whether ip is an address of the Yggdrasil network,
 // 200::/7: the first byte is 0x02 or 0x03.
 func isOnNetwork(ip net.IP) bool {

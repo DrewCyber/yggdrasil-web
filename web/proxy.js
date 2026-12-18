@@ -430,6 +430,10 @@ function bookmarkItem(url) {
   return item;
 }
 
+// shownHost is the host of the page the frame shows: the address the ping's
+// window starts from.
+window.shownHost = () => (pageOpen && shown[cursor] ? new URL(shown[cursor]).hostname.replace(/^\[|\]$/g, "") : "");
+
 // showPage opens an address of the network in the frame.
 function showPage(url) {
   stepping = 0;

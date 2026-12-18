@@ -61,6 +61,8 @@ window.yggdrasilLocales.en = {
     timeout: "seq={seq} timeout",
     error: "error: {error}",
     failed: "failed: {error}",
+    resolving: "resolving {name}…",
+    resolved: "{name} is {addresses}",
     rtt: "{min} / {avg} / {max} ms",
     noReplies: "no replies",
     summary: "{sent} sent, {received} received, {loss}% loss, {rtt} min / avg / max, {reason}",
@@ -111,5 +113,5 @@ window.yggdrasilLocales.en = {
   copy: { copy: "Copy", copied: "Copied" },
 
   units: { ms: "{value} ms" },
-  log: { title: "Log" },
+  log: { title: "Log", clear: "Clear" },
 };

@@ -181,10 +181,64 @@ $("closeNodePanel").onclick = () => {
   $("nodeButton").focus();
 };
 
+// The log lies along the bottom of the page.
+function setLogOpen(open) {
+  $("logSheet").hidden = !open;
+  $("logButton").setAttribute("aria-expanded", String(open));
+  // The lines that came while it was closed are at its end.
+  if (open) $("log").scrollTop = $("log").scrollHeight;
+}
+
+$("logButton").onclick = () => setLogOpen($("logSheet").hidden);
+$("closeLog").onclick = () => {
+  setLogOpen(false);
+  $("logButton").focus();
+};
+$("clearLog").onclick = () => {
+  $("log").textContent = "";
+};
+
+// The ping's window lies under the bar's button for it, and comes with the
+// address of the page shown when it has none of its own yet.
+let pingPrefill = "";
+
+function setPingOpen(open) {
+  $("pingPopover").hidden = !open;
+  $("pingButton").setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  const host = window.shownHost?.() ?? "";
+  const field = $("pingAddress");
+  if (host && (field.value.trim() === "" || field.value === pingPrefill)) {
+    field.value = pingPrefill = host;
+  }
+  field.focus();
+  field.select();
+}
+
+$("pingButton").onclick = () => setPingOpen($("pingPopover").hidden);
+$("closePing").onclick = () => {
+  setPingOpen(false);
+  $("pingButton").focus();
+};
+
+// A click elsewhere puts the window away. It is heard before the click does
+// its work, so that the Ping of a peer's row opens the window anew.
+document.addEventListener(
+  "click",
+  (event) => {
+    if ($("pingPopover").hidden) return;
+    if (event.target.closest?.("#pingPopover, #pingButton, .peerPing")) return;
+    setPingOpen(false);
+  },
+  true,
+);
+
+// Escape closes what lies on top.
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || $("nodePanel").hidden) return;
-  setNodePanel(false);
-  $("nodeButton").focus();
+  if (event.key !== "Escape") return;
+  if (!$("pingPopover").hidden) return $("closePing").click();
+  if (!$("nodePanel").hidden) return $("closeNodePanel").click();
+  if (!$("logSheet").hidden) return $("closeLog").click();
 });
 
 // One button does both. At rest it starts the node; while the node runs it
@@ -244,7 +298,8 @@ $("peerForm").onsubmit = async (event) => {
 };
 
 // The promise settles once the session has ended; until then the probes
-// stream in through client.onevent.
+// stream in through client.onevent. A name is resolved on the network first;
+// with several addresses behind it, the first is pinged.
 $("pingForm").onsubmit = async (event) => {
   event.preventDefault();
   if (pinging) return;
@@ -253,9 +308,25 @@ $("pingForm").onsubmit = async (event) => {
   setPinging();
   const out = $("pingOut");
   out.textContent = `PING ${address}\n`;
+  setPingStatus("");
+  let target = address;
+  if (!/^[0-9a-f:]+$/.test(address.replace(/^\[|\]$/g, ""))) {
+    setPingStatus(t("ping.resolving", { name: address }));
+    try {
+      const found = await client.call("resolve", { name: address });
+      target = found[0];
+      out.textContent += `${t("ping.resolved", { name: address, addresses: found.join(", ") })}\n`;
+      setPingStatus("");
+    } catch (err) {
+      setPingStatus(t("ping.failed", { error: err.message }), true);
+      pinging = false;
+      setPinging();
+      return;
+    }
+  }
   try {
-    const summary = await client.call("ping", { address, count: Number($("pingCount").value) });
-    out.textContent += `\n${address}: ${describePing(summary)}\n`;
+    const summary = await client.call("ping", { address: target, count: Number($("pingCount").value) });
+    out.textContent += `\n${target}: ${describePing(summary)}\n`;
   } catch (err) {
     out.textContent += `${t("ping.failed", { error: err.message })}\n`;
   } finally {
@@ -264,6 +335,11 @@ $("pingForm").onsubmit = async (event) => {
   }
 };
 
+function setPingStatus(text, bad = false) {
+  $("pingStatus").textContent = text;
+  $("pingStatus").classList.toggle("bad", bad);
+}
+
 // One button does both. At rest it submits the form and starts a session;
 // while one runs it ends the session instead, and turns red.
 $("pingToggle").onclick = () => {
@@ -271,9 +347,11 @@ $("pingToggle").onclick = () => {
   client.call("pingStop").catch((err) => appendLog("error", `stop ping: ${err.message}`));
 };
 
+// pingAddress pings an address at once: the window comes out with it.
 function pingAddress(address) {
   $("pingAddress").value = address;
-  $("pingForm").requestSubmit();
+  setPingOpen(true);
+  if (!$("pingToggle").disabled) $("pingForm").requestSubmit();
 }
 
 // One button again: it submits the form and starts the forward, and ends the
@@ -430,6 +508,9 @@ function setPinging() {
   button.disabled = !running;
   button.textContent = t(pinging ? "ping.stop" : "ping.start");
   button.classList.toggle("stop", pinging);
+  // The bar's button shows that a session runs.
+  $("pingButton").disabled = !running;
+  $("pingButton").classList.toggle("on", pinging);
   // One session at a time: the peers' buttons wait with it.
   for (const ping of document.querySelectorAll(".peerPing")) ping.disabled = pinging;
 }
