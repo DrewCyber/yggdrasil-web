@@ -36,15 +36,17 @@ own. Exposing a local service on the node's address is not here yet.
   the native tests cover.
 - Browses the network, scripts and all. A page takes the whole page under a
   bar with the start page, back, forward and reload, the address, a star for
-  the bookmarks, the ping, the log and the node's panel. The start page has an
-  address field and the bookmarks as tiles. The pages come from an origin of
-  their own, apart from the page and the node's key; see below.
-- Speaks English and Russian. The switch sits at the foot of the node's
-  panel, the choice is kept in `localStorage`, and without one the browser's
-  language decides.
-- Has a dark look and a light one, switched next to the languages: either as
-  the system has it, which is followed as it changes, or as chosen. The choice
-  is kept in `localStorage` too.
+  the bookmarks, the ping, the log, the settings and the node's panel. The
+  start page has an address field and the bookmarks as tiles. The pages come
+  from an origin of their own, apart from the page and the node's key; see
+  below.
+- Has the look and the language switched in the settings: a window under the
+  bar's button between the log and the node.
+- Speaks English and Russian. The choice is kept in `localStorage`, and
+  without one the browser's language decides.
+- Has a dark look and a light one: either as the system has it, which is
+  followed as it changes, or as chosen. The choice is kept in `localStorage`
+  too.
 
 The WASM module is gzipped and still about 5 MB, so the page shows how much of
 it has arrived while it loads.

@@ -122,6 +122,8 @@ window.yggdrasilLocales.ru = {
 
   units: { ms: "{value} мс" },
 
+  settings: { title: "Настройки" },
+
   theme: { title: "Тема", auto: "Авто", light: "Светлая", dark: "Тёмная" },
 
   lang: { title: "Язык" },

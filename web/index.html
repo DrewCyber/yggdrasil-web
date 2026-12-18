@@ -44,6 +44,12 @@
         <path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
       </svg>
     </button>
+    <button type="button" id="settingsButton" class="quiet icon" data-i18n-title="settings.title" aria-expanded="false">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path d="M2 3h6.6M11.4 3h2.6M10 1v4M2 8h2.6M7.4 8h6.6M6 6v4M2 13h7.6M12.4 13h1.6M11 11v4"
+              fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </button>
 
     <span id="wasmStatus" class="badge">loading wasm…</span>
 
@@ -88,6 +94,28 @@
         </div>
       </section>
     </main>
+
+    <section id="settingsPopover" class="popover" role="dialog" data-i18n-aria-label="settings.title" hidden>
+      <div class="drawerHead">
+        <h2 data-i18n="settings.title">Settings</h2>
+        <button type="button" id="closeSettings" class="quiet" data-i18n-title="close">×</button>
+      </div>
+      <div class="switchLine">
+        <span data-i18n="theme.title">Theme</span>
+        <div class="choices" role="group" data-i18n-aria-label="theme.title">
+          <button type="button" data-theme-choice="auto" aria-pressed="true" data-i18n="theme.auto">Auto</button>
+          <button type="button" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Light</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Dark</button>
+        </div>
+      </div>
+      <div class="switchLine">
+        <span data-i18n="lang.title">Language</span>
+        <div class="choices" role="group" data-i18n-aria-label="lang.title">
+          <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
+          <button type="button" data-lang="ru" lang="ru" title="Русский" aria-pressed="false">RU</button>
+        </div>
+      </div>
+    </section>
 
     <section id="pingPopover" class="popover" role="dialog" data-i18n-aria-label="ping.title" hidden>
       <div class="drawerHead">
@@ -195,15 +223,6 @@
       </details>
 
       <footer class="drawerFoot">
-        <div class="choices" data-i18n-aria-label="theme.title">
-          <button type="button" data-theme-choice="auto" aria-pressed="true" data-i18n="theme.auto">Auto</button>
-          <button type="button" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Light</button>
-          <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Dark</button>
-        </div>
-        <div class="choices" data-i18n-aria-label="lang.title">
-          <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
-          <button type="button" data-lang="ru" lang="ru" title="Русский" aria-pressed="false">RU</button>
-        </div>
         <code id="version" class="muted small"></code>
       </footer>
     </aside>

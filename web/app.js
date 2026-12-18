@@ -264,6 +264,8 @@ $("clearLog").onclick = () => {
 let pingPrefill = "";
 
 function setPingOpen(open) {
+  // The two windows lie over the same corner of the page.
+  if (open && !$("settingsPopover").hidden) setSettingsOpen(false);
   $("pingPopover").hidden = !open;
   $("pingButton").setAttribute("aria-expanded", String(open));
   if (!open) return;
@@ -294,10 +296,39 @@ document.addEventListener(
   true,
 );
 
+// The settings are the page's switches, the look and the language. Their
+// window lies under the bar's button for it, where the ping's does too.
+function setSettingsOpen(open) {
+  if (open && !$("pingPopover").hidden) setPingOpen(false);
+  $("settingsPopover").hidden = !open;
+  $("settingsButton").setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  // A keyboard takes it up where the choice of the look stands.
+  $("settingsPopover").querySelector("[aria-pressed='true']")?.focus();
+}
+
+$("settingsButton").onclick = () => setSettingsOpen($("settingsPopover").hidden);
+$("closeSettings").onclick = () => {
+  setSettingsOpen(false);
+  $("settingsButton").focus();
+};
+
+// A click elsewhere puts it away, as the ping's window.
+document.addEventListener(
+  "click",
+  (event) => {
+    if ($("settingsPopover").hidden) return;
+    if (event.target.closest?.("#settingsPopover, #settingsButton")) return;
+    setSettingsOpen(false);
+  },
+  true,
+);
+
 // Escape closes what lies on top.
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (!$("pingPopover").hidden) return $("closePing").click();
+  if (!$("settingsPopover").hidden) return $("closeSettings").click();
   if (!$("nodePanel").hidden) return $("closeNodePanel").click();
   if (!$("logSheet").hidden) return $("closeLog").click();
 });

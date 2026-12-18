@@ -122,6 +122,8 @@ window.yggdrasilLocales.en = {
 
   units: { ms: "{value} ms" },
 
+  settings: { title: "Settings" },
+
   theme: { title: "Theme", auto: "Auto", light: "Light", dark: "Dark" },
 
   lang: { title: "Language" },
