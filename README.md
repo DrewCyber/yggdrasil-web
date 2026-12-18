@@ -8,8 +8,8 @@ in place of a TUN device. No install, no privileges; it is a static site.
 **Status: work in progress.** The node starts, keeps an identity, peers over WebSocket,
 pings other nodes, forwards a local TCP port to the network through an
 unmodified websocat, and browses the network: pages open in the page itself,
-from a start page with bookmarks. Exposing a local service on the node's
-address is not here yet.
+from a start page with bookmarks, their scripts running on an origin of their
+own. Exposing a local service on the node's address is not here yet.
 
 ## What it does
 
@@ -28,10 +28,11 @@ address is not here yet.
 - Forwards a local TCP port to an address on the network through an unmodified
   websocat; see below. It also serves TCP from the node's own address, which
   the native tests cover.
-- Browses the network. A page takes the whole page under a bar with the
-  start page, back, forward and reload, the address, a star for the bookmarks,
-  the ping, the log and the node's panel. The start page has an address field
-  and the bookmarks as tiles; see below.
+- Browses the network, scripts and all. A page takes the whole page under a
+  bar with the start page, back, forward and reload, the address, a star for
+  the bookmarks, the ping, the log and the node's panel. The start page has an
+  address field and the bookmarks as tiles. The pages come from an origin of
+  their own, apart from the page and the node's key; see below.
 - Speaks English and Russian. The switch sits at the foot of the node's
   panel, the choice is kept in `localStorage`, and without one the browser's
   language decides.
@@ -43,8 +44,13 @@ it has arrived while it loads.
 
 ```sh
 make test        # native tests: two nodes linked over WebSocket exchange pings, TCP and a forward
-make serve       # builds the site and serves it on http://127.0.0.1:8080
+make serve       # builds the site, serves it on http://127.0.0.1:8080 and the proxy on http://127.0.0.1:8081
 ```
+
+`make serve` expects [yggdrasil-web-proxy](https://github.com/yaBliznyk/yggdrasil-web-proxy)
+next to this repository, or named in `PROXY=`, and serves it as its Pages site
+is laid out, in the directory of its project. Locally the two are two ports of
+one machine, which is another origin; on GitHub Pages they are two sites.
 
 Open http://127.0.0.1:8080 and press **Start the node** on the start page. The
 node is in the panel behind the **Node** button in the bar: add a peer with a
@@ -108,34 +114,69 @@ side closes, and opens the next connection at once. What follows from that:
 
 ## Browsing the network
 
-Pages on the network open in the page itself: type an address such as
-`http://howto.ygg` on the start page, or open a bookmark, and the page takes
-the page under the bar, its links and forms working. Names are resolved on the
-network itself, by the servers listed in `internal/node/http.go`
-(`DefaultDNS`), and the page is fetched through the node. The bar's buttons go
-back and forward through the pages shown, the start page button returns to the
-start page without losing the page, and the star keeps the page shown among
-the bookmarks.
+Pages on the network open in the page itself, scripts and all: type an address
+such as `http://howto.ygg` on the start page, or open a bookmark, and the page
+takes the page under the bar, its links, forms and scripts working. Names are
+resolved on the network itself, by the servers listed in
+`internal/node/http.go` (`DefaultDNS`), and everything is fetched through the
+node. The bar's buttons go back and forward through the pages shown, the start
+page button returns to the start page without losing the page, and the star
+keeps the page shown among the bookmarks. The bar follows what a page does to
+its own address: a link, a form, an anchor, `pushState`.
 
-The frame is a proxy with the page as its server. A service worker, `web/sw.js`,
-answers for every address under `proxy/`: `http://howto.ygg/` is reached as
-`proxy/http://howto.ygg/`, so that the page's own relative addresses work. The
-worker hands each request to a tab with the node page, which sends it through
-the node and rewrites the page's links, forms and stylesheets to lead through
-the proxy too (`web/proxy.js`). What follows from that:
+The pages live on an origin of their own, apart from this page and the node's
+key: [yggdrasil-web-proxy](https://github.com/yaBliznyk/yggdrasil-web-proxy),
+served at `https://yabliznyk.github.io/yggdrasil-web-proxy/`. Every load of
+the node page gets a token of its own, and its pages' addresses are
+`<proxy>proxy/<token>/<address>`: `http://howto.ygg/` is reached as
+`…/yggdrasil-web-proxy/proxy/<token>/http://howto.ygg/`. Three pieces of
+JavaScript in that repository make it work:
 
-- Nothing in a page from the network runs as script. Such a page shares the
-  page's origin with the node, and the node's key is in that origin's
-  `localStorage`; until the two are kept apart, the scripts stay off.
+- The proxy's **service worker** (`sw.js`) answers for everything under its
+  scope. It has no network of its own: it hands each request of a page to the
+  tab with the node page, and returns what comes.
+- The **bridge** (`bridge.js`) is a page of the proxy's origin, kept out of
+  sight in the node page. It registers the worker and carries the requests
+  between it and the node page, each over a `MessageChannel` of its own. The
+  node page (`web/proxy.js`) sends each through the node and rewrites what
+  comes back, so that the page's links, forms and stylesheets lead through the
+  proxy too.
+- The **runtime** (`runtime.js`) sits at the top of every page shown. It keeps
+  the page's own changes of address inside the proxy and tells the node page
+  of them, does what the bar asks of the page, reload and stop, and says which
+  frame is the page.
+
+What follows from that:
+
+- A script in a page from the network runs on the proxy's origin, where
+  nothing of the node's is kept. It reaches the network and nothing else: the
+  proxy sets a Content Security Policy on every answer, which keeps scripts,
+  connections, frames and workers to the proxy's own origin, where only the
+  network is to be had.
+- All pages from the network share that one origin. A script in one can read
+  what another site on the network serves to anyone who asks; nothing of this
+  page, the node or its key is reachable from there.
+- Pages get no web workers and no service worker of their own: a script that
+  could register a service worker could take the proxy's origin over.
+- A page's script can still send its own frame off the network, to an address
+  of the clearnet. Such a page is not shown: the frame is put away, and the bar
+  says that the page left the network.
+- Addresses that a page's scripts write from the root of its host, as
+  `fetch("/api")`, `image.src = "/a.png"` and `pushState("/spa")` do, are meant
+  from the root of the site, and the runtime sends them by the proxy.
 - Only `http://` works, and no cookies: there are no logins yet.
 - An address that is not on the network is refused by the node before anything
   is dialled.
 - The first request to a site the node has not talked to yet waits while the
   way to it is found.
 - A proxied address opened in a tab of its own lands on the node page, which
-  opens it in the frame.
+  opens it in the frame: the proxy's worker sends it there, or its not-found
+  page does, where no worker is registered.
 - Nothing opens while the node is stopped: the start page says so and starts
   it from there.
+- The proxy needs the browser's storage for its origin, as a site other than
+  this one's. With third-party cookies and site data blocked altogether, no
+  worker can be registered there, and the bar says so.
 
 ## Staying current with upstream
 
@@ -165,10 +206,12 @@ cmd/yggdrasil-web   WASM entry point (GOOS=js GOARCH=wasm)
 internal/node       router + network stack, platform independent
 internal/browser    JS bridge over syscall/js (js/wasm only)
 web/                page, worker and bootstrap
-web/proxy.js        the pages of the network: rewriting, the bar and the start page
-web/sw.js           service worker that answers for proxy/ addresses
+web/proxy.js        the pages of the network: the bar, the start page, the rewriting and the talk with the proxy's bridge
 web/locales/        UI strings by language
 ```
+
+The service worker, the bridge and the runtime of the proxy are in
+[yggdrasil-web-proxy](https://github.com/yaBliznyk/yggdrasil-web-proxy).
 
 Every string the page shows lives in `web/locales/<lang>.js`, as a tree reached
 by dotted keys: `data-i18n="peers.add"` in `index.html`, or
@@ -181,7 +224,14 @@ back to English. Another language is one more file registered in
 - The private key sits in `localStorage`.
 - The history buttons only know the pages shown since the page was last
   loaded.
-- Pages from the network show without their scripts, and over `http://` only.
+- All pages from the network are on the one origin of the proxy, and under one
+  policy: no web workers, no service worker, nothing off the network, over
+  `http://` only, with no cookies.
+- Where the proxy is served from a directory of a host, as a project's Pages
+  site is, a page that moves by script to an address from the root of its
+  host, `location.href = "/next"`, leaves the proxy; so does an address of
+  that kind in a style that a script sets.
+- Pages are for Chromium only, as is the node.
 - Nothing measures yet how long a background tab keeps the node alive.
 - No transit: other nodes cannot dial a browser node, so it only carries its own
   traffic.
