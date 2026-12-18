@@ -27,11 +27,6 @@
     <button type="button" id="nodeButton" class="quiet" aria-expanded="false" disabled>
       <span class="dot"></span><span data-i18n="node.title">Node</span>
     </button>
-
-    <div class="languages">
-      <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
-      <button type="button" data-lang="ru" lang="ru" title="Русский" aria-pressed="false">RU</button>
-    </div>
   </header>
   <progress id="loadBar" max="100" value="0" aria-hidden="true"></progress>
   <div id="pageProgress" class="progress" aria-hidden="true"></div>
@@ -50,47 +45,24 @@
         <button type="button" id="closeNodePanel" class="quiet" data-i18n-title="close">×</button>
       </div>
 
-      <section class="card">
-        <code id="version" class="muted small"></code>
-        <dl class="kv">
-          <dt data-i18n="node.address">Address</dt><dd><code id="address">—</code></dd>
-          <dt data-i18n="node.subnet">Subnet</dt><dd><code id="subnet">—</code></dd>
-          <dt data-i18n="node.publicKey">Public key</dt><dd><code id="publicKey">—</code></dd>
-          <dt data-i18n="node.uptime">Uptime</dt><dd id="uptime">—</dd>
-          <dt data-i18n="node.sessions">Sessions / paths</dt><dd id="counts">—</dd>
-        </dl>
-        <div class="actions">
-          <button id="nodeToggle" disabled>Start</button>
-          <button id="newIdentity" class="danger" data-i18n="node.newIdentity">New identity</button>
-        </div>
+      <section class="stateLine">
+        <p class="state">
+          <strong id="nodeState">Stopped</strong> <span id="nodeUptime" class="muted"></span>
+        </p>
+        <button id="nodeToggle" disabled>Start</button>
       </section>
 
-      <section class="card">
+      <section class="peers">
         <h2 data-i18n="peers.title">Peers</h2>
         <form id="peerForm" class="inline">
           <input id="peerInput" placeholder="ws://127.0.0.1:9001/token" required spellcheck="false">
           <button data-i18n="peers.add">Add</button>
         </form>
+        <ul id="peerList" class="peerList"></ul>
         <p class="muted small" data-i18n-html="peers.hint">
           The browser can only open <code>ws://</code> and <code>wss://</code>. Peers with a self-signed
           certificate are reachable through a local websocat gateway.
         </p>
-        <div class="tableWrap">
-          <table id="peerTable">
-            <thead>
-              <tr>
-                <th data-i18n="peers.uri">URI</th>
-                <th data-i18n="peers.state">State</th>
-                <th data-i18n="peers.traffic">RX / TX</th>
-                <th data-i18n="peers.latency">Latency</th>
-                <th data-i18n="peers.uptime">Uptime</th>
-                <th data-i18n="peers.cost">Cost</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
       </section>
 
       <section class="card">
@@ -108,42 +80,66 @@
         <pre id="pingOut" class="term" aria-live="polite"></pre>
       </section>
 
-      <section class="card">
-        <h2 data-i18n="forward.title">Forward TCP Port</h2>
-        <form id="forwardForm" class="inline">
-          <label class="field">
-            <span data-i18n="forward.local">Local</span>
-            <input id="forwardLocal" value="127.0.0.1:8081" placeholder="127.0.0.1:8081" spellcheck="false">
-          </label>
-          <label class="field">
-            <span data-i18n="forward.remote">Remote</span>
-            <input id="forwardTarget" placeholder="[200:…]:80" required spellcheck="false">
-          </label>
-          <label class="field">
-            <span data-i18n="forward.helper">Helper</span>
-            <input id="forwardHelper" value="ws://127.0.0.1:9002" placeholder="ws://127.0.0.1:9002" required spellcheck="false">
-          </label>
-          <button id="forwardToggle" disabled>Start</button>
-        </form>
-        <p class="muted small" data-i18n="forward.hint">
-          websocat runs on this computer. It listens on the WebSocket address and on a local port,
-          and hands the node one local client at a time:
-        </p>
-        <div class="command">
-          <pre class="term" id="forwardCommand"></pre>
-          <button type="button" id="copyCommand" data-i18n="copy.copy">Copy</button>
-        </div>
-        <p class="muted small" data-i18n="forward.limits">
-          One client at a time: another that connects meanwhile is refused. A service that speaks
-          before the client does is not reached.
-        </p>
-        <p id="forwardState" class="state" aria-live="polite"></p>
-      </section>
+      <details class="more">
+        <summary data-i18n="node.more">More</summary>
+
+        <section class="card">
+          <h2 data-i18n="node.identity">Identity</h2>
+          <dl class="kv">
+            <dt data-i18n="node.address">Address</dt><dd><code id="address">—</code></dd>
+            <dt data-i18n="node.subnet">Subnet</dt><dd><code id="subnet">—</code></dd>
+            <dt data-i18n="node.publicKey">Public key</dt><dd><code id="publicKey">—</code></dd>
+            <dt data-i18n="node.sessions">Sessions / paths</dt><dd id="counts">—</dd>
+          </dl>
+          <div class="actions">
+            <button id="newIdentity" class="danger" data-i18n="node.newIdentity">New identity</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 data-i18n="forward.title">Forward TCP Port</h2>
+          <form id="forwardForm" class="inline">
+            <label class="field">
+              <span data-i18n="forward.local">Local</span>
+              <input id="forwardLocal" value="127.0.0.1:8081" placeholder="127.0.0.1:8081" spellcheck="false">
+            </label>
+            <label class="field">
+              <span data-i18n="forward.remote">Remote</span>
+              <input id="forwardTarget" placeholder="[200:…]:80" required spellcheck="false">
+            </label>
+            <label class="field">
+              <span data-i18n="forward.helper">Helper</span>
+              <input id="forwardHelper" value="ws://127.0.0.1:9002" placeholder="ws://127.0.0.1:9002" required spellcheck="false">
+            </label>
+            <button id="forwardToggle" disabled>Start</button>
+          </form>
+          <p class="muted small" data-i18n="forward.hint">
+            websocat runs on this computer. It listens on the WebSocket address and on a local port,
+            and hands the node one local client at a time:
+          </p>
+          <div class="command">
+            <pre class="term" id="forwardCommand"></pre>
+            <button type="button" id="copyCommand" data-i18n="copy.copy">Copy</button>
+          </div>
+          <p class="muted small" data-i18n="forward.limits">
+            One client at a time: another that connects meanwhile is refused. A service that speaks
+            before the client does is not reached.
+          </p>
+          <p id="forwardState" class="state" aria-live="polite"></p>
+        </section>
+      </details>
 
       <section class="card">
         <h2 data-i18n="log.title">Log</h2>
         <pre id="log" class="term"></pre>
       </section>
+      <footer class="drawerFoot">
+        <div class="languages">
+          <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
+          <button type="button" data-lang="ru" lang="ru" title="Русский" aria-pressed="false">RU</button>
+        </div>
+        <code id="version" class="muted small"></code>
+      </footer>
     </aside>
   </div>
 

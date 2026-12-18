@@ -335,7 +335,7 @@ async function refresh() {
   if (!running) return;
   try {
     status = await client.call("status");
-    $("uptime").textContent = status.uptime;
+    renderUptime();
     $("counts").textContent = `${status.sessions} / ${status.paths}`;
     renderPeers(status.peers);
     renderForward();
@@ -357,7 +357,7 @@ function setRunning(value) {
     // A session cannot outlive the node, and if the wasm exited nothing
     // settles its promise.
     pinging = false;
-    $("uptime").textContent = $("counts").textContent = "—";
+    $("counts").textContent = "—";
     renderPeers(savedPeerRows());
     renderForward();
   }
@@ -393,9 +393,17 @@ function renderCopyButton() {
   $("copyCommand").textContent = t(copied ? "copy.copied" : "copy.copy");
 }
 
-// The node button reads Start while the node is stopped and Stop while it runs.
+// The node button reads Start while the node is stopped and Stop while it runs;
+// the line beside it says which it is, and for how long.
 function renderNodeToggle() {
   $("nodeToggle").textContent = t(running ? "node.stop" : "node.start");
+  $("nodeState").textContent = t(running ? "node.running" : "node.stopped");
+  $("nodeState").classList.toggle("on", running);
+  renderUptime();
+}
+
+function renderUptime() {
+  $("nodeUptime").textContent = running && status ? t("node.runningFor", { uptime: status.uptime }) : "";
 }
 
 // The bar's button to the node shows at a glance whether the node runs.
@@ -409,6 +417,8 @@ function setPinging() {
   button.disabled = !running;
   button.textContent = t(pinging ? "ping.stop" : "ping.start");
   button.classList.toggle("stop", pinging);
+  // One session at a time: the peers' buttons wait with it.
+  for (const ping of document.querySelectorAll(".peerPing")) ping.disabled = pinging;
 }
 
 function renderIdentity(identity) {
@@ -417,63 +427,113 @@ function renderIdentity(identity) {
   $("publicKey").textContent = identity.publicKey || "—";
 }
 
+// renderPeers brings the list in line with what is known of the peers. A row
+// that stays keeps its place: a list rebuilt every second is hard to point at.
 function renderPeers(peers) {
-  const rows = peers.length ? peers.map(peerRow) : [emptyRow()];
-  $("peerTable").querySelector("tbody").replaceChildren(...rows);
+  const list = $("peerList");
+  if (!peers.length) {
+    list.replaceChildren(emptyItem());
+    return;
+  }
+  const rows = new Map([...list.children].map((item) => [item.dataset.uri, item]));
+  const wanted = peers.map((peer) => {
+    const item = rows.get(peer.uri) ?? peerItem(peer.uri);
+    rows.delete(peer.uri);
+    fillPeer(item, peer);
+    return item;
+  });
+  for (const stale of rows.values()) stale.remove();
+  wanted.forEach((item, index) => {
+    if (list.children[index] !== item) list.insertBefore(item, list.children[index] ?? null);
+  });
 }
 
-function peerRow(peer) {
-  const row = document.createElement("tr");
-  row.append(
-    uriCell(peer),
-    cell(peerState(peer)),
-    cell(peer.up ? `${fmtBytes(peer.rxBytes)} / ${fmtBytes(peer.txBytes)}` : "—"),
-    cell(peer.up ? t("units.ms", { value: peer.latencyMs.toFixed(1) }) : "—"),
-    cell(peer.uptime || "—"),
-    cell(peer.up ? String(peer.cost) : "—"),
-  );
-  const ping = document.createElement("button");
-  ping.textContent = t("peers.ping");
+// peerItem is a peer's row; fillPeer says what is known of the peer in it.
+function peerItem(uri) {
+  const item = document.createElement("li");
+  item.className = "peer";
+  item.dataset.uri = uri;
+  item.innerHTML = `
+    <span class="dot"></span>
+    <code class="peerUri"></code>
+    <div class="peerActions">
+      <button type="button" class="peerPing quiet"></button>
+      <button type="button" class="peerRemove quiet">×</button>
+    </div>
+    <code class="peerAddress"></code>
+    <div class="peerFacts muted small"></div>`;
+  item.querySelector(".peerUri").textContent = uri;
+  item.querySelector(".peerPing").onclick = () => pingAddress(item.querySelector(".peerAddress").textContent);
+  item.querySelector(".peerRemove").onclick = () => removePeer(uri);
+  return item;
+}
+
+// Nothing shows of a peer while the node is stopped: nothing is known of it
+// then, and nothing is trying to reach it.
+function fillPeer(item, peer) {
+  const up = running && peer.up;
+  const down = running && !peer.up;
+  const dot = item.querySelector(".dot");
+  dot.classList.toggle("on", up);
+  dot.classList.toggle("wait", down && !peer.lastError);
+  dot.classList.toggle("bad", down && Boolean(peer.lastError));
   // The address follows from the peer's key, which is known once it has connected.
-  ping.disabled = !peer.address || pinging;
-  ping.onclick = () => pingAddress(peer.address);
-  const remove = document.createElement("button");
-  remove.textContent = t("peers.remove");
-  remove.onclick = () => removePeer(peer.uri);
-  const actions = document.createElement("div");
-  actions.className = "rowActions";
-  actions.append(ping, remove);
-  const last = document.createElement("td");
-  last.append(actions);
-  row.append(last);
-  return row;
+  const address = item.querySelector(".peerAddress");
+  address.textContent = peer.address || "";
+  address.hidden = !peer.address;
+  item.querySelector(".peerFacts").replaceChildren(...joinFacts(peerFacts(peer)));
+  const ping = item.querySelector(".peerPing");
+  ping.textContent = t("peers.ping");
+  ping.hidden = !peer.address;
+  ping.disabled = pinging;
+  const remove = item.querySelector(".peerRemove");
+  remove.title = t("peers.remove");
+  remove.setAttribute("aria-label", t("peers.remove"));
 }
 
-// The state of a peer. Nothing shows while the node is stopped: nothing is
-// known about the peer then, and nothing is trying to reach it.
+// peerFacts is the line under a peer's address: its state, then what the node
+// reports of it, or why it is down.
+function peerFacts(peer) {
+  if (!running) return [];
+  if (!peer.up) {
+    return peer.lastError
+      ? [fact("", peerState(peer), true), fact(t("peers.error"), peer.lastError, true)]
+      : [fact("", peerState(peer))];
+  }
+  return [
+    fact("", peerState(peer)),
+    fact(t("peers.latency"), t("units.ms", { value: peer.latencyMs.toFixed(1) })),
+    fact(t("peers.cost"), t("peers.costValue", { value: peer.cost })),
+    fact(t("peers.uptime"), peer.uptime),
+    fact(t("peers.traffic"), `↓ ${fmtBytes(peer.rxBytes)} ↑ ${fmtBytes(peer.txBytes)}`),
+  ];
+}
+
+function joinFacts(facts) {
+  return facts.flatMap((fact, index) => (index ? [" · ", fact] : [fact]));
+}
+
+function fact(title, text, bad = false) {
+  const span = document.createElement("span");
+  if (title) span.title = title;
+  span.textContent = text;
+  if (bad) span.className = "bad";
+  return span;
+}
+
+// The state of a peer.
 function peerState(peer) {
   if (!running) return "";
   if (peer.up) return t("peers.up");
-  return peer.lastError ? t("peers.down", { error: peer.lastError }) : t("peers.connecting");
+  return t(peer.lastError ? "peers.down" : "peers.connecting");
 }
 
-// A hint in place of the table while there is nothing to list.
-function emptyRow() {
-  const row = document.createElement("tr");
-  const td = document.createElement("td");
-  td.colSpan = 7;
-  td.className = "muted";
-  td.textContent = t("peers.empty");
-  row.append(td);
-  return row;
-}
-
-// The peer's URI and, below it, the Yggdrasil address of the node behind it.
-function uriCell(peer) {
-  const td = document.createElement("td");
-  td.append(code(peer.uri));
-  if (peer.address) td.append(document.createElement("br"), code(peer.address));
-  return td;
+// A hint in place of the list while there is nothing to list.
+function emptyItem() {
+  const item = document.createElement("li");
+  item.className = "peer muted";
+  item.textContent = t("peers.empty");
+  return item;
 }
 
 // One line per probe, like ping(1). A session that fails ends with its error.
@@ -507,12 +567,6 @@ function describePing(summary) {
 function pingReason(reason) {
   const key = `ping.reason.${reason}`;
   return lookup(yggdrasilLocales[lang], key) ?? lookup(yggdrasilLocales.en, key) ?? reason;
-}
-
-function cell(text) {
-  const td = document.createElement("td");
-  td.textContent = text;
-  return td;
 }
 
 function code(text) {

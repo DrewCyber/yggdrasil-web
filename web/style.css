@@ -374,38 +374,100 @@ button.stop {
   color: var(--bg);
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  text-align: left;
-  padding: 0.35rem 0.6rem;
+/* The node's state, with the button that starts and stops it. */
+.stateLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.9rem;
+  margin-bottom: 0.9rem;
   border-bottom: 1px solid var(--line);
-  vertical-align: top;
 }
 
-th {
-  color: var(--muted);
-  font-weight: 500;
+#nodeState.on {
+  color: var(--ok);
 }
 
-/* Addresses are long and unbreakable; on a narrow screen they wrap rather
-   than push the table off the panel. */
-td code {
+/* One peer per row: what it is, what the node knows of it, and what can be
+   done with it. The first line is the peer's URI with the buttons; under it,
+   from the same left edge, the address and the numbers. Addresses are long
+   and unbreakable, so they wrap rather than push the buttons off the panel. */
+.peerList {
+  list-style: none;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0;
+}
+
+.peer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.15rem 0.6rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.peer > .dot {
+  align-self: center;
+}
+
+.peerUri {
   overflow-wrap: anywhere;
 }
 
-.tableWrap {
-  overflow-x: auto;
+.peerActions {
+  display: flex;
+  gap: 0.3rem;
 }
 
-.rowActions {
+.peerActions button {
+  padding: 0.1rem 0.55rem;
+  font-size: 0.85rem;
+}
+
+.peerAddress {
+  grid-column: 2 / 4;
+  overflow-wrap: anywhere;
+}
+
+.peerFacts {
+  grid-column: 2 / 4;
+  overflow-wrap: anywhere;
+}
+
+.peerFacts .bad {
+  color: var(--bad);
+}
+
+/* Nothing to list: a line of text where the rows would be. */
+.peer.muted {
+  display: block;
+}
+
+/* What is not needed every day waits closed. */
+.more > summary {
+  padding: 0.5rem 0;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.more > summary:hover {
+  color: var(--text);
+}
+
+.more[open] > summary {
+  margin-bottom: 0.25rem;
+}
+
+.drawerFoot {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
 }
 
 pre.term {
