@@ -516,9 +516,14 @@ window.addEventListener("message", (event) => {
 // renderBrowser brings the bar, the frame and the start page in line with the
 // page's state. app.js calls it whenever the node changes.
 function renderBrowser() {
-  $("browserAddress").disabled = !workerReady;
+  const field = $("browserAddress");
+  field.disabled = !workerReady;
   $("startAddress").disabled = !workerReady;
-  $("browserAddress").value = pageOpen ? shown[cursor] ?? "" : loading ? opening : "";
+  // The bar shows the page, or the one on its way. A field that is being typed
+  // in keeps what is typed: with neither, the bar has nothing to put in its
+  // place, whatever brings the page to be drawn again, as a peer coming up.
+  const bar = pageOpen ? shown[cursor] ?? "" : loading ? opening : "";
+  if (bar || document.activeElement !== field) field.value = bar;
   $("goHome").disabled = !pageOpen;
   // A page on its way from the start page can be stopped there, as any other.
   $("reloadPage").disabled = !pageOpen && !loading;
@@ -540,7 +545,9 @@ function renderBrowser() {
     ? t("browser.unsupported", { error: workerError })
     : left && !pageOpen
       ? t("browser.left")
-      : "";
+      : window.nodeLight?.() === "alone"
+        ? t("browser.alone")
+        : "";
   $("nodeNotice").hidden = running;
   $("openAddress").disabled = !running;
   if (workerError || !running) return;

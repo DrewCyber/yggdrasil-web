@@ -20,6 +20,10 @@ own. Exposing a local service on the node's address is not here yet.
   public peer, `wss://chatmail.uk/ygg-ws`, is in the list to begin with. The
   peers are listed in the order they were added, with what the router reports
   for each: state, traffic, latency, uptime and the cost of the link.
+- Shows the node's state by colour, in the bar and in the node's panel: red
+  when the node is off, yellow while it runs with no peer up, which leaves
+  nothing of the network to be reached, green with a peer. The start page
+  says so while the node runs alone.
 - Pings Yggdrasil addresses, and names, with ICMPv6 echo requests: a name is
   resolved on the network first. One line comes per probe and a summary at the
   end. The first probe to an address the node has not talked to yet usually

@@ -156,7 +156,8 @@ button.quiet:hover:not(:disabled) {
   width: 100%;
 }
 
-/* The state of the node, in the button that opens its panel. */
+/* A dot the colour of a state: of the node, in the button that opens its
+   panel; of a peer, at the head of its row. */
 .dot {
   display: inline-block;
   width: 0.55rem;
@@ -167,6 +168,21 @@ button.quiet:hover:not(:disabled) {
   vertical-align: middle;
 }
 
+/* The node's state by colour, in the bar and in its panel: off; alone,
+   running with no peer up; among peers. */
+#nodeButton .dot.off {
+  background: var(--bad);
+}
+
+#nodeButton .dot.alone {
+  background: var(--warn);
+}
+
+#nodeButton .dot.up {
+  background: var(--ok);
+}
+
+/* A peer that is up. */
 .dot.on {
   background: var(--ok);
 }
@@ -617,7 +633,15 @@ button.stop {
   border-bottom: 1px solid var(--line);
 }
 
-#nodeState.on {
+#nodeState.off {
+  color: var(--bad);
+}
+
+#nodeState.alone {
+  color: var(--warn);
+}
+
+#nodeState.up {
   color: var(--ok);
 }
 

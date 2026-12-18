@@ -152,6 +152,29 @@ let badge = { key: "status.loading", params: {}, kind: "" };
 let copied = false;
 let copiedTimer = null;
 
+// The node's state as the page shows it by colour: off; alone, running with
+// no peer up, which leaves nothing of the network to be reached; or among
+// peers. It is on the dot of the bar's button and on the line of the node's
+// panel, and the start page says so while the node is alone.
+function nodeLight() {
+  if (!running && !switching) return "off";
+  return status?.peers?.some((peer) => peer.up) ? "up" : "alone";
+}
+let lightShown = ""; // the state the start page was last drawn for
+
+function renderNodeLight() {
+  const light = nodeLight();
+  const button = $("nodeButton");
+  button.querySelector(".dot").className = `dot ${light}`;
+  button.title = t(`node.light.${light}`);
+  $("nodeState").className = light;
+  // The start page follows the state alone: the dot and the line follow the
+  // language too.
+  if (light === lightShown) return;
+  lightShown = light;
+  window.renderBrowser?.();
+}
+
 for (const button of document.querySelectorAll("[data-lang]")) {
   button.onclick = () => {
     lang = button.dataset.lang;
@@ -451,6 +474,7 @@ async function refresh() {
   if (!running) return;
   try {
     status = await client.call("status");
+    renderNodeLight();
     renderUptime();
     $("counts").textContent = `${status.sessions} / ${status.paths}`;
     renderPeers(status.peers);
@@ -517,7 +541,7 @@ function renderNodeToggle() {
   $("startNode").disabled = !wasmReady || switching;
   $("nodeToggle").textContent = t(running ? "node.stop" : "node.start");
   $("nodeState").textContent = t(running ? "node.running" : "node.stopped");
-  $("nodeState").classList.toggle("on", running);
+  renderNodeLight();
   renderUptime();
 }
 
@@ -525,10 +549,10 @@ function renderUptime() {
   $("nodeUptime").textContent = running && status ? t("node.runningFor", { uptime: status.uptime }) : "";
 }
 
-// The bar's button to the node shows at a glance whether the node runs.
+// The bar's button to the node shows at a glance how the node is.
 function renderNodeButton() {
   $("nodeButton").disabled = !wasmReady;
-  $("nodeButton").querySelector(".dot").classList.toggle("on", running);
+  renderNodeLight();
 }
 
 function setPinging() {

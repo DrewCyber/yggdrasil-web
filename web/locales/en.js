@@ -26,6 +26,11 @@ window.yggdrasilLocales.en = {
     stop: "Stop",
     running: "Running",
     stopped: "Stopped",
+    light: {
+      off: "Yggdrasil node is stopped",
+      alone: "Running without a peer: nothing of the network can be reached",
+      up: "Running, connected to the network",
+    },
     runningFor: "for {uptime}",
     identity: "Identity",
     more: "More",
@@ -107,6 +112,7 @@ window.yggdrasilLocales.en = {
     unsupported: "Pages cannot be shown here: {error}.",
     noproxy: "the site of the proxy, which shows them, did not answer",
     left: "The page left the network on its own, and is not shown.",
+    alone: "The node runs without a peer: pages of the network need one.",
     failed: "The page did not open: {error}",
   },
 
@@ -116,9 +122,9 @@ window.yggdrasilLocales.en = {
 
   units: { ms: "{value} ms" },
 
-
   theme: { title: "Theme", auto: "Auto", light: "Light", dark: "Dark" },
 
   lang: { title: "Language" },
+
   log: { title: "Log", clear: "Clear" },
 };

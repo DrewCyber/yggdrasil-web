@@ -26,6 +26,11 @@ window.yggdrasilLocales.ru = {
     stop: "Остановить",
     running: "Работает",
     stopped: "Остановлена",
+    light: {
+      off: "Нода Yggdrasil остановлена",
+      alone: "Работает без пиров: сеть недоступна",
+      up: "Работает, подключена к сети",
+    },
     runningFor: "уже {uptime}",
     identity: "Идентификатор",
     more: "Ещё",
@@ -107,6 +112,7 @@ window.yggdrasilLocales.ru = {
     unsupported: "Страницы здесь показывать нельзя: {error}.",
     noproxy: "сайт прокси, который их показывает, не ответил",
     left: "Страница ушла из сети сама и не показывается.",
+    alone: "Нода работает без пиров: для страниц сети нужен хотя бы один.",
     failed: "Страница не открылась: {error}",
   },
 
@@ -116,9 +122,9 @@ window.yggdrasilLocales.ru = {
 
   units: { ms: "{value} мс" },
 
-
   theme: { title: "Тема", auto: "Авто", light: "Светлая", dark: "Тёмная" },
 
   lang: { title: "Язык" },
+
   log: { title: "Журнал", clear: "Очистить" },
 };
