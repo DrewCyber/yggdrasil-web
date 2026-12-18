@@ -104,7 +104,9 @@ window.yggdrasilLocales.en = {
     address: "Address on the network",
     frame: "A page of the network",
     stopped: "The node is stopped: start it to open pages.",
-    unsupported: "Pages cannot be shown here: the browser has no service worker on this page, which needs https or localhost.",
+    unsupported: "Pages cannot be shown here: {error}.",
+    noproxy: "the site of the proxy, which shows them, did not answer",
+    left: "The page left the network on its own, and is not shown.",
     failed: "The page did not open: {error}",
   },
 
