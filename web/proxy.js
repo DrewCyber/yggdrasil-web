@@ -25,6 +25,9 @@ const PROXY_SCOPE = new URL(`proxy/${TOKEN}/`, PROXY);
 
 // Headers of a request that are the server's business. The node adds what
 // the rest needs, and never asks for an encoding: the answer comes whole.
+// A token the server gave the page, to have it sent back with a request, is
+// the server's as well: without it a server that asks for one answers that
+// the request is not the page's.
 const SENT_HEADERS = new Set([
   "accept",
   "accept-language",
@@ -36,6 +39,7 @@ const SENT_HEADERS = new Set([
   "pragma",
   "range",
   "user-agent",
+  "x-csrf-token",
 ]);
 
 // Headers of an answer that do not pass on as they came: the page sets its
