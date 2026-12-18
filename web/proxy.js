@@ -84,7 +84,7 @@ let loadTimer = null;
 let shown = [];
 let cursor = -1;
 let stepping = 0; // steps asked of the history and not taken yet; back is negative
-let stepTimer = null; // gives up waiting for a step that leads nowhere
+let stepTimer = null; // forgets a step that led nowhere after as long as a page may take
 let fresh = false; // a page is on its way to an entry of its own
 let reloading = false;
 
@@ -118,17 +118,18 @@ $("goBack").onclick = () => {
 };
 $("goForward").onclick = () => step(1);
 
-// A page gone back to comes through the node again, like one newly opened.
+// A page gone back to comes through the node again, and may take as long as a
+// page newly opened; the step is kept until it has come, or given up after
+// as long as a page may take.
 function step(direction) {
   stepping += direction;
   cover = false;
   setLoading(true);
-  // Should the history have nowhere to step to, the bar does not wait.
   clearTimeout(stepTimer);
   stepTimer = setTimeout(() => {
     stepping = 0;
     setLoading(false);
-  }, 3000);
+  }, 60000);
   if (direction < 0) history.back();
   else history.forward();
 }
@@ -213,8 +214,6 @@ function watchFrame() {
     if (followsLink(event)) leaving();
   }, true);
   doc.addEventListener("submit", () => leaving(), true);
-  // The page on its way out: a step has been taken, and its page is coming.
-  doc.addEventListener("pagehide", () => clearTimeout(stepTimer), true);
 }
 
 // nearest is the place nearest to the cursor, in a direction, that shows the
