@@ -1,0 +1,379 @@
+// Pages of the Yggdrasil network, shown inside this page. The service worker
+// sw.js answers for every address under proxy/, and hands each request here:
+// the page sends it through the node and rewrites what comes back, so that
+// the page's own addresses lead through the proxy as well. Nothing in a page
+// from the network runs as script: a page shares this origin with the node,
+// and with the node's key.
+
+// …/proxy/, under which the network's addresses live.
+const PROXY_SCOPE = new URL("proxy/", document.baseURI);
+
+// Headers of a request that are the server's business. The node adds what
+// the rest needs, and never asks for an encoding: the answer comes whole.
+const SENT_HEADERS = new Set([
+  "accept",
+  "accept-language",
+  "cache-control",
+  "content-type",
+  "if-modified-since",
+  "if-none-match",
+  "if-range",
+  "pragma",
+  "range",
+  "user-agent",
+]);
+
+// Headers of an answer that do not pass on as they came: the page sets its
+// own policy, and the worker sizes the body itself.
+const DROPPED_HEADERS = new Set([
+  "content-length",
+  "content-security-policy",
+  "content-security-policy-report-only",
+  "strict-transport-security",
+  "x-frame-options",
+  "refresh",
+  "alt-svc",
+]);
+
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const NO_BODY = new Set([204, 205, 304]);
+
+// The policy of every page shown: no script, no plugin, and forms stay on
+// this origin.
+const PAGE_POLICY = "script-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'";
+
+// Attributes that hold an address, by name wherever they appear.
+const URL_ATTRIBUTES = new Set([
+  "href",
+  "src",
+  "action",
+  "formaction",
+  "poster",
+  "data",
+  "cite",
+  "longdesc",
+  "background",
+  "manifest",
+  "profile",
+  "codebase",
+  "classid",
+  "usemap",
+  "xlink:href",
+  "xml:base",
+]);
+
+let workerReady = false;
+let workerError = "";
+let pending = "";
+
+$("browserForm").onsubmit = (event) => {
+  event.preventDefault();
+  const url = addressURL($("browserAddress").value);
+  if (url) showPage(url);
+};
+
+// The address bar follows the page: a link or a form leads elsewhere.
+$("page").addEventListener("load", () => {
+  try {
+    const shown = fromProxy($("page").contentWindow.location.href);
+    if (shown) $("browserAddress").value = shown;
+  } catch {
+    // A page that is not ours to read.
+  }
+});
+
+// An address opened in a tab of its own comes here in the fragment.
+const handed = location.hash.slice(1);
+if (/^https?:\/\//i.test(handed)) {
+  pending = handed;
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
+// The worker hands requests over; each is answered through the port it came by.
+navigator.serviceWorker?.addEventListener("message", (event) => {
+  const port = event.ports[0];
+  const message = event.data;
+  if (message?.type !== "ygg-fetch" || !port) return;
+  serve(message.request).then(
+    (reply) => port.postMessage(reply, reply.body instanceof ArrayBuffer ? [reply.body] : []),
+    (err) => port.postMessage({ error: String(err?.message ?? err) }),
+  );
+});
+
+(async () => {
+  if ("serviceWorker" in navigator) {
+    try {
+      await startWorker();
+      workerReady = true;
+    } catch (err) {
+      workerError = err.message;
+    }
+  } else {
+    workerError = "navigator.serviceWorker is missing";
+  }
+  renderBrowser();
+})();
+
+// renderBrowser opens the card once the node runs and the worker is in
+// place. app.js calls it whenever either changes.
+function renderBrowser() {
+  $("browserGo").disabled = $("browserAddress").disabled = !running || !workerReady;
+  let notice = "";
+  if (!workerReady) notice = t("browser.unsupported") + (workerError ? ` (${workerError})` : "");
+  else if (!running) notice = t("browser.stopped");
+  $("browserMessage").textContent = notice;
+  $("browserMessage").hidden = !notice;
+  if (notice) return;
+  // An address handed over by a tab of its own waited for this moment.
+  if (pending) {
+    showPage(new URL(pending));
+    pending = "";
+  }
+}
+
+// startWorker brings the worker up. A newer version of it takes over from the
+// one in place as soon as it is installed, and before the page shows any:
+// nothing in the old one is worth keeping.
+async function startWorker() {
+  const registration = await navigator.serviceWorker.register("sw.js", { scope: PROXY_SCOPE.pathname });
+  const was = registration.active;
+  const takeOver = () => {
+    for (const worker of [registration.installing, registration.waiting]) worker?.postMessage("skipWaiting");
+  };
+  registration.addEventListener("updatefound", () => registration.installing?.addEventListener("statechange", takeOver));
+  await registration.update().catch(() => {});
+  takeOver();
+  const arriving = registration.installing ?? registration.waiting;
+  for (let i = 0; i < 100; i++) {
+    const ready = arriving
+      ? registration.active && registration.active !== was && (!registration.installing && !registration.waiting)
+      : registration.active;
+    if (ready) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (!registration.active) throw new Error("the service worker did not start");
+}
+
+// showPage opens an address of the network in the frame.
+function showPage(url) {
+  $("browserAddress").value = url.href;
+  $("page").src = toProxy(url.href);
+}
+
+// addressURL reads an address as typed: a bare name gets http:// in front.
+function addressURL(text) {
+  const typed = text.trim();
+  if (!typed) return null;
+  try {
+    const url = new URL(/^[a-z][\w+.-]*:/i.test(typed) ? typed : `http://${typed}`);
+    return url.hostname ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+// serve sends one request of the worker's through the node, and shapes the
+// answer for the worker: the page, a redirect, or a notice.
+async function serve({ method, url, headers, body }) {
+  if (!running) return notice(503, t("browser.stopped"));
+  const sent = {};
+  let referer = "";
+  for (const [name, value] of headers) {
+    const lower = name.toLowerCase();
+    if (SENT_HEADERS.has(lower)) sent[lower] = value;
+    // Where the request came from on the network, which the browser knows
+    // only as an address under the proxy.
+    if (lower === "referer") referer = fromProxy(value);
+  }
+  if (referer) sent.referer = referer;
+  try {
+    const reply = await client.call("fetch", {
+      method,
+      url,
+      headers: sent,
+      body: body ? encodeBase64(new Uint8Array(body)) : "",
+    });
+    return await shape(reply, method);
+  } catch (err) {
+    return notice(502, t("browser.failed", { error: err.message }));
+  }
+}
+
+// shape filters the node's answer. A redirect goes back as one, to the
+// address it leads to under the proxy, so that the browser goes there and
+// knows it did. A page or a stylesheet has its addresses rewritten.
+async function shape(reply, method) {
+  const headers = {};
+  for (const [name, value] of Object.entries(reply.headers)) {
+    if (!DROPPED_HEADERS.has(name)) headers[name] = value;
+  }
+  if (REDIRECTS.has(reply.status) && headers.location) {
+    return { status: reply.status, location: toProxy(headers.location) };
+  }
+  const status = reply.status;
+  const statusText = reply.statusText;
+  if (method === "HEAD" || NO_BODY.has(status)) return { status, statusText, headers, body: null };
+
+  const bytes = reply.body ? decodeBase64(reply.body) : null;
+  const type = charsetOf(headers["content-type"]);
+  if (bytes && type.name === "text/html") {
+    headers["content-type"] = "text/html; charset=utf-8";
+    const page = rewriteHTML(type.decode(bytes), new URL(reply.url));
+    return { status, statusText, headers, body: page };
+  }
+  if (bytes && type.name === "text/css") {
+    headers["content-type"] = "text/css; charset=utf-8";
+    return { status, statusText, headers, body: rewriteCSS(type.decode(bytes), new URL(reply.url)) };
+  }
+  // Anything else is the server's bytes, handed over as they are.
+  return { status, statusText, headers, body: bytes ? bytes.buffer : null };
+}
+
+// notice is an answer that says why nothing else came.
+function notice(status, message) {
+  return { status, headers: { "Content-Type": "text/html; charset=utf-8" }, body: noticePage(message) };
+}
+
+function noticePage(message) {
+  return (
+    `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">` +
+    `<meta http-equiv="Content-Security-Policy" content="${PAGE_POLICY}">` +
+    `<meta name="viewport" content="width=device-width"><title>${escapeHTML(message)}</title></head>` +
+    `<body style="margin:2rem;font:15px/1.5 system-ui,sans-serif;background:#14161a;color:#d7dae0">` +
+    `<p>${escapeHTML(message)}</p></body></html>`
+  );
+}
+
+// charsetOf tells a text's type and how to read it; UTF-8 when nothing says.
+function charsetOf(contentType) {
+  const [name, ...parameters] = String(contentType || "")
+    .toLowerCase()
+    .split(";")
+    .map((part) => part.trim());
+  const charset = parameters.find((parameter) => parameter.startsWith("charset="))?.slice(8).replace(/^["']|["']$/g, "");
+  let decode = (bytes) => new TextDecoder().decode(bytes);
+  if (charset && charset !== "utf-8" && charset !== "utf8") {
+    try {
+      const decoder = new TextDecoder(charset);
+      decode = (bytes) => decoder.decode(bytes);
+    } catch {
+      // A charset the browser does not know: read it as UTF-8.
+    }
+  }
+  return { name: name || "", decode };
+}
+
+// toProxy is the address of a page on the network under the worker's scope,
+// and fromProxy reads one back.
+function toProxy(url) {
+  return PROXY_SCOPE.href + url;
+}
+
+function fromProxy(url) {
+  const text = String(url);
+  return text.startsWith(PROXY_SCOPE.href) ? text.slice(PROXY_SCOPE.href.length) : "";
+}
+
+// rewriteHTML makes a page from the network work under the proxy: its
+// addresses lead through the proxy, and nothing in it runs as script. The
+// browser's own parser reads it, as it would read the page itself.
+function rewriteHTML(text, url) {
+  const doc = new DOMParser().parseFromString(text, "text/html");
+  for (const element of doc.querySelectorAll("*")) {
+    for (const attribute of Array.from(element.attributes)) {
+      const name = attribute.name.toLowerCase();
+      const value = attribute.value;
+      if (name.startsWith("on") || (URL_ATTRIBUTES.has(name) && /^\s*javascript:/i.test(value))) {
+        element.removeAttributeNode(attribute);
+      } else if (URL_ATTRIBUTES.has(name)) {
+        element.setAttributeNS(attribute.namespaceURI, attribute.name, proxied(value, url));
+      } else if (name === "srcset" || name === "imagesrcset") {
+        element.setAttributeNS(attribute.namespaceURI, attribute.name, proxiedList(value, url));
+      } else if (name === "style") {
+        element.setAttributeNS(attribute.namespaceURI, attribute.name, rewriteCSS(value, url));
+      }
+    }
+    if (element.localName === "style") element.textContent = rewriteCSS(element.textContent, url);
+  }
+
+  // No script and no plugin, and no stylesheet that would fetch either.
+  doc.querySelectorAll(
+    "script, base, object, embed, applet, link[rel~='preload'][as='script'], link[rel~='modulepreload'], meta[http-equiv='content-security-policy' i]",
+  ).forEach((element) => element.remove());
+
+  // The page comes as UTF-8, whatever it came as.
+  for (const meta of doc.querySelectorAll("meta[charset]")) meta.setAttribute("charset", "utf-8");
+  for (const meta of doc.querySelectorAll("meta[http-equiv='content-type' i]")) {
+    meta.setAttribute("content", "text/html; charset=utf-8");
+  }
+  for (const meta of doc.querySelectorAll("meta[http-equiv='refresh' i]")) {
+    meta.setAttribute(
+      "content",
+      meta.getAttribute("content").replace(/url\s*=\s*(.*?)\s*$/i, (match, target) => `url=${proxied(target.trim().replace(/^["']|["']$/g, ""), url)}`),
+    );
+  }
+
+  // A link or a form opens where it was clicked, as in a tab of its own.
+  doc.querySelectorAll("a[target], area[target], form[target]").forEach((element) => element.removeAttribute("target"));
+
+  const policy = doc.createElement("meta");
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = PAGE_POLICY;
+  const base = doc.createElement("base");
+  base.href = toProxy(url.href.slice(0, url.href.lastIndexOf("/") + 1));
+  doc.head.prepend(policy, base);
+  return `<!doctype html>\n${doc.documentElement.outerHTML}`;
+}
+
+// rewriteCSS leads the addresses of a stylesheet through the proxy.
+function rewriteCSS(text, base) {
+  return text
+    .replace(/@charset\s+[^;]+;/gi, "")
+    .replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")\s]+))\s*\)/gi, (match, double, single, bare) => {
+      return `url("${proxied(double ?? single ?? bare, base)}")`;
+    })
+    .replace(/(@import\s+)(?:"([^"]*)"|'([^']*)')/gi, (match, lead, double, single) => {
+      return `${lead}"${proxied(double ?? single, base)}"`;
+    });
+}
+
+// proxied is an address as the proxy reaches it, left as it is when the
+// proxy reaches nothing there: the page itself, or another scheme.
+function proxied(value, base) {
+  const typed = value.trim();
+  if (!typed || typed.startsWith("#")) return value;
+  try {
+    const target = new URL(typed, base);
+    return /^https?:$/.test(target.protocol) ? toProxy(target.href) : value;
+  } catch {
+    return value;
+  }
+}
+
+// proxiedList is for srcset: addresses separated by commas, each followed
+// by its descriptors.
+function proxiedList(value, base) {
+  return value
+    .split(",")
+    .map((candidate) => candidate.replace(/^\s*(\S+)/, (address) => proxied(address, base)))
+    .join(",");
+}
+
+function decodeBase64(text) {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function encodeBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function escapeHTML(text) {
+  return String(text).replace(/[&<>"]/g, (character) => `&#${character.charCodeAt(0)};`);
+}

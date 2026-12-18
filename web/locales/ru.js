@@ -77,6 +77,16 @@ window.yggdrasilLocales.ru = {
     retrying: "websocat недоступен на {url}, пробуем снова.",
   },
 
+  browser: {
+    title: "Веб в Yggdrasil",
+    go: "Открыть",
+    frame: "Страница из сети",
+    hint: "Страницы открываются через ноду. Скрипты внутри страниц пока не работают.",
+    stopped: "Запустите ноду, чтобы открывать страницы.",
+    unsupported: "Страницы здесь не показать: у браузера нет service worker на этой странице, а ему нужны https или localhost.",
+    failed: "Страница не открылась: {error}",
+  },
+
   copy: { copy: "Копировать", copied: "Скопировано" },
 
   units: { ms: "{value} мс" },

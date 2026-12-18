@@ -6,9 +6,9 @@ stack (gVisor netstack, as in [yggstack](https://github.com/yggdrasil-network/yg
 in place of a TUN device. No install, no privileges; it is a static site.
 
 **Status: work in progress.** The node starts, keeps an identity, peers over WebSocket,
-pings other nodes and forwards a local TCP port to the network through an
-unmodified websocat. Exposing a local service on the node's address is not
-here yet.
+pings other nodes, forwards a local TCP port to the network through an
+unmodified websocat, and shows pages of the network in the page. Exposing a
+local service on the node's address is not here yet.
 
 ## What it does
 
@@ -25,6 +25,8 @@ here yet.
 - Forwards a local TCP port to an address on the network through an unmodified
   websocat; see below. It also serves TCP from the node's own address, which
   the native tests cover.
+- Shows pages of the network inside the page, names and all: `howto.ygg`
+  opens in the **Yggdrasil Web** card; see below.
 - Speaks English and Russian. The switch sits in the top right corner, the
   choice is kept in `localStorage`, and without one the browser's language
   decides.
@@ -97,6 +99,32 @@ side closes, and opens the next connection at once. What follows from that:
 - Leave out `-E`: with it websocat drops a client before the last bytes of a
   reply have reached it.
 
+## Browsing the network
+
+Pages on the network open in the **Yggdrasil Web** card: type an address such
+as `http://howto.ygg` and the page shows in the frame, its links and forms
+working. Names are resolved on the network itself, by the servers listed in
+`internal/node/http.go` (`DefaultDNS`), and the page is fetched through the
+node.
+
+The card is a proxy with the page as its server. A service worker, `web/sw.js`,
+answers for every address under `proxy/`: `http://howto.ygg/` is reached as
+`proxy/http://howto.ygg/`, so that the page's own relative addresses work. The
+worker hands each request to a tab with the node page, which sends it through
+the node and rewrites the page's links, forms and stylesheets to lead through
+the proxy too (`web/proxy.js`). What follows from that:
+
+- Nothing in a page from the network runs as script. Such a page shares the
+  page's origin with the node, and the node's key is in that origin's
+  `localStorage`; until the two are kept apart, the scripts stay off.
+- Only `http://` works, and no cookies: there are no logins yet.
+- An address that is not on the network is refused by the node before anything
+  is dialled.
+- The first request to a site the node has not talked to yet waits while the
+  way to it is found.
+- A proxied address opened in a tab of its own lands on the node page, which
+  opens it in the card.
+
 ## Staying current with upstream
 
 Two commits stand between this repository and upstream. Each is the whole of
@@ -125,6 +153,8 @@ cmd/yggdrasil-web   WASM entry point (GOOS=js GOARCH=wasm)
 internal/node       router + network stack, platform independent
 internal/browser    JS bridge over syscall/js (js/wasm only)
 web/                page, worker and bootstrap
+web/proxy.js        the pages of the network: rewriting, and the card
+web/sw.js           service worker that answers for proxy/ addresses
 web/locales/        UI strings by language
 ```
 
@@ -137,6 +167,7 @@ back to English. Another language is one more file registered in
 ## Limitations
 
 - The private key sits in `localStorage`.
+- Pages from the network show without their scripts, and over `http://` only.
 - Nothing measures yet how long a background tab keeps the node alive.
 - No transit: other nodes cannot dial a browser node, so it only carries its own
   traffic.

@@ -112,6 +112,21 @@
     </section>
 
     <section class="card">
+      <h2 data-i18n="browser.title">Yggdrasil Web</h2>
+      <form id="browserForm" class="inline">
+        <input id="browserAddress" placeholder="http://howto.ygg" spellcheck="false" autocomplete="off" disabled>
+        <button id="browserGo" data-i18n="browser.go" disabled>Open</button>
+      </form>
+      <p class="muted small" data-i18n="browser.hint">
+        Pages open through the node. Scripts inside pages do not run yet.
+      </p>
+      <div class="viewport">
+        <iframe id="page" sandbox="allow-same-origin allow-forms" data-i18n-title="browser.frame"></iframe>
+        <p id="browserMessage" class="muted" hidden></p>
+      </div>
+    </section>
+
+    <section class="card">
       <h2 data-i18n="log.title">Log</h2>
       <pre id="log" class="term"></pre>
     </section>
@@ -120,5 +135,6 @@
   <script src="./locales/en.js"></script>
   <script src="./locales/ru.js"></script>
   <script src="./app.js"></script>
+  <script src="./proxy.js"></script>
 </body>
 </html>

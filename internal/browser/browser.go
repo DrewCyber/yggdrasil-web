@@ -44,6 +44,7 @@ func Install(version, upstreamVersion string) {
 	api.Set("ping", promise(ping))
 	bind("forwardStart", forwardStart)
 	bind("forwardStop", forwardStop)
+	bind("fetch", fetch)
 
 	js.Global().Set("yggdrasil", api)
 	if ready := js.Global().Get("yggdrasilReady"); ready.Type() == js.TypeFunction {
@@ -207,6 +208,30 @@ func forwardStop([]js.Value) (any, error) {
 	}
 	n.StopForward()
 	return n.Status(), nil
+}
+
+// fetch performs one request to a server on the network, as node.Fetch
+// describes it. body is base64 encoded.
+func fetch(args []js.Value) (any, error) {
+	var in struct {
+		Method  string            `json:"method"`
+		URL     string            `json:"url"`
+		Headers map[string]string `json:"headers"`
+		Body    []byte            `json:"body"`
+	}
+	if err := decode(args, &in); err != nil {
+		return nil, err
+	}
+	n := running()
+	if n == nil {
+		return nil, errors.New("the node is not running")
+	}
+	return n.Fetch(node.HTTPRequest{
+		Method:  in.Method,
+		URL:     strings.TrimSpace(in.URL),
+		Headers: in.Headers,
+		Body:    in.Body,
+	})
 }
 
 func running() *node.Node {

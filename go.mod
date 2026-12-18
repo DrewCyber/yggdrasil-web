@@ -8,6 +8,7 @@ require (
 	github.com/coder/websocket v1.8.15
 	github.com/yggdrasil-network/yggdrasil-go v0.5.15
 	github.com/yggdrasil-network/yggstack v0.0.0-20261206095614-dd5b2b2356da
+	golang.org/x/net v0.61.0
 )
 
 require (
@@ -21,7 +22,6 @@ require (
 	github.com/quic-go/quic-go v0.64.1 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/exp v0.0.0-20250711185948-6ae5c78190dc // indirect
-	golang.org/x/net v0.61.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 	gvisor.dev/gvisor v0.0.0-20261008000517-3b87f090dbda // indirect

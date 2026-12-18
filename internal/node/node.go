@@ -1,6 +1,7 @@
 // Package node runs a Yggdrasil router with a userspace TCP/UDP stack on top
-// of its IPv6 address instead of a TUN device. It has no platform-specific
-// parts: the browser entry point and the native tests both build on it.
+// of its IPv6 address instead of a TUN device, and fetches pages from servers
+// on the network through it. It has no platform-specific parts: the browser
+// entry point and the native tests both build on it.
 package node
 
 import (
@@ -10,6 +11,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -33,6 +35,9 @@ type Options struct {
 	// Listen are listener URIs. Browsers cannot listen, so only the native
 	// tests use this.
 	Listen []string
+	// DNS are the servers that resolve names on the network, each an address
+	// with an optional port. DefaultDNS serves when there are none.
+	DNS []string
 	// NodeInfo is published to other nodes on request.
 	NodeInfo map[string]any
 }
@@ -44,6 +49,11 @@ type Node struct {
 	key   ed25519.PrivateKey
 	start time.Time
 	log   Log
+
+	// dns resolves names on the network, and http reaches servers on it,
+	// both through the stack.
+	dns  *nameServer
+	http *http.Client
 
 	// mu guards closed, peerOrder, ping and forward, and keeps Stop from
 	// racing StartPing and StartForward: nothing may start on a stack that is
@@ -103,7 +113,12 @@ func New(opts Options, logFn Log) (*Node, error) {
 		c.Stop()
 		return nil, fmt.Errorf("create network stack: %w", err)
 	}
-	return &Node{
+	dns, err := newNameServer(opts.DNS, func(addr *net.UDPAddr) (net.Conn, error) { return stack.DialUDP(addr) })
+	if err != nil {
+		stack.Close()
+		return nil, fmt.Errorf("DNS servers: %w", err)
+	}
+	n := &Node{
 		core:      c,
 		stack:     stack,
 		key:       key,
@@ -111,7 +126,10 @@ func New(opts Options, logFn Log) (*Node, error) {
 		log:       logFn,
 		stopped:   make(chan struct{}),
 		peerOrder: peerOrder,
-	}, nil
+		dns:       dns,
+	}
+	n.http = newHTTPClient(n.dialYgg)
+	return n, nil
 }
 
 // Identity describes the keys of the node and the addresses derived from them.
@@ -328,6 +346,7 @@ func (n *Node) Stop() error {
 	if forward != nil {
 		<-forward.released
 	}
+	n.http.CloseIdleConnections()
 	n.stack.Close()
 	n.core.Stop()
 	close(n.stopped)

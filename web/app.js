@@ -61,6 +61,7 @@ function applyLanguage() {
   setPinging();
   renderForward();
   renderForwardCommand();
+  window.renderBrowser?.();
   renderCopyButton();
   renderPeers(running && status ? status.peers : savedPeerRows());
 }
@@ -332,6 +333,7 @@ function setRunning(value) {
     renderPeers(savedPeerRows());
     renderForward();
   }
+  window.renderBrowser?.();
   setPinging();
 }
 

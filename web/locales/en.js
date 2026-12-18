@@ -77,6 +77,16 @@ window.yggdrasilLocales.en = {
     retrying: "websocat is not reachable at {url}; retrying.",
   },
 
+  browser: {
+    title: "Yggdrasil Web",
+    go: "Open",
+    frame: "A page of the network",
+    hint: "Pages open through the node. Scripts inside pages do not run yet.",
+    stopped: "Start the node to open pages.",
+    unsupported: "Pages cannot be shown here: the browser has no service worker on this page, which needs https or localhost.",
+    failed: "The page did not open: {error}",
+  },
+
   copy: { copy: "Copy", copied: "Copied" },
 
   units: { ms: "{value} ms" },
