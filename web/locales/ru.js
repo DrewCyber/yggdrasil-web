@@ -4,7 +4,7 @@
 // ключ берётся из английского.
 window.yggdrasilLocales = window.yggdrasilLocales || {};
 window.yggdrasilLocales.ru = {
-  title: "Нода Yggdrasil в браузере",
+  title: "Yggdrasil Web",
 
   status: {
     loading: "загружаем wasm…",
@@ -78,14 +78,20 @@ window.yggdrasilLocales.ru = {
   },
 
   browser: {
-    title: "Веб в Yggdrasil",
-    go: "Открыть",
+    navigation: "Страница",
+    home: "Стартовая страница",
+    back: "Назад",
+    forward: "Вперёд",
+    reload: "Перезагрузить",
+    stop: "Остановить загрузку",
+    address: "Адрес в сети",
     frame: "Страница из сети",
-    hint: "Страницы открываются через ноду. Скрипты внутри страниц пока не работают.",
     stopped: "Запустите ноду, чтобы открывать страницы.",
     unsupported: "Страницы здесь не показать: у браузера нет service worker на этой странице, а ему нужны https или localhost.",
     failed: "Страница не открылась: {error}",
   },
+
+  close: "Закрыть",
 
   copy: { copy: "Копировать", copied: "Скопировано" },
 

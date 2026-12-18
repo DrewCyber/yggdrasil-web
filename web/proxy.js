@@ -66,23 +66,171 @@ let workerReady = false;
 let workerError = "";
 let pending = "";
 
+// What the frame shows. A page once opened stays in it, also under the start
+// page, so that coming back to it needs no second load.
+let pageOpen = false;
+let cover = false; // the start page lies over the frame, whatever arrives in it
+let loading = false;
+let loadTimer = null;
+
+// The history as far as the page keeps track of it: the addresses it has
+// shown and where among them the frame is. The browser keeps the entries
+// itself, and knows more than this: the page counts only its own.
+let shown = [];
+let cursor = -1;
+let stepping = 0; // steps asked of the history and not taken yet; back is negative
+let stepTimer = null; // gives up waiting for a step that leads nowhere
+let fresh = false; // a page is on its way to an entry of its own
+let reloading = false;
+
 $("browserForm").onsubmit = (event) => {
   event.preventDefault();
   const url = addressURL($("browserAddress").value);
   if (url) showPage(url);
 };
 
-// The address bar follows the page: a link or a form leads elsewhere.
-$("page").addEventListener("load", () => {
-  try {
-    const shown = fromProxy($("page").contentWindow.location.href);
-    if (shown) $("browserAddress").value = shown;
-  } catch {
-    // A page that is not ours to read.
+$("goHome").onclick = showStart;
+// The history is one chain for the page and the frame in it, and the page
+// asks for every step itself.
+$("goBack").onclick = () => {
+  // From the start page, back is the page it lies over.
+  if (!pageOpen) {
+    if (cursor >= 0) uncover();
+    return;
   }
+  step(-1);
+};
+$("goForward").onclick = () => step(1);
+
+// A page gone back to comes through the node again, like one newly opened.
+function step(direction) {
+  stepping += direction;
+  cover = false;
+  setLoading(true);
+  // Should the history have nowhere to step to, the bar does not wait.
+  clearTimeout(stepTimer);
+  stepTimer = setTimeout(() => {
+    stepping = 0;
+    setLoading(false);
+  }, 3000);
+  if (direction < 0) history.back();
+  else history.forward();
+}
+
+// One button again: it reloads the page, and stops the loading of one.
+$("reloadPage").onclick = () => {
+  const frame = $("page");
+  if (loading) {
+    frame.contentWindow.stop();
+    // The page that was on its way is not coming: nothing is waited for.
+    stepping = 0;
+    clearTimeout(stepTimer);
+    fresh = false;
+    reloading = false;
+    setLoading(false);
+  } else {
+    reloading = true;
+    frame.contentWindow.location.reload();
+  }
+};
+
+// The address bar follows the page, wherever a link or a form led.
+$("page").addEventListener("load", () => {
+  setLoading(false);
+  const address = frameAddress();
+  const direction = Math.sign(stepping);
+  stepping = 0;
+  clearTimeout(stepTimer);
+  // The frame before its first page: the entry the page started from.
+  if (!address) {
+    fresh = false;
+    reloading = false;
+    cover = false;
+    pageOpen = false;
+    renderBrowser();
+    return;
+  }
+  watchFrame();
+  if (reloading) {
+    reloading = false;
+    if (cursor < 0) {
+      shown = [address];
+      cursor = 0;
+    } else {
+      shown[cursor] = address;
+    }
+  } else if (direction) {
+    // An entry the browser had: the nearest one in the step's direction that
+    // shows the address, for a step may come to nothing when another follows
+    // it at once. The entry may also be older than this page's memory of it.
+    const found = nearest(address, direction);
+    cursor = found ?? Math.min(Math.max(cursor + direction, 0), shown.length);
+    shown[cursor] = address;
+  } else if (!fresh && shown[cursor - 1] === address) {
+    cursor -= 1; // the browser's own back
+  } else if (!fresh && shown[cursor + 1] === address) {
+    cursor += 1; // the browser's own forward
+  } else {
+    // An entry the browser added.
+    shown = shown.slice(0, cursor + 1);
+    shown.push(address);
+    cursor = shown.length - 1;
+  }
+  fresh = false;
+  pageOpen = !cover;
+  // The page's own address, so that a reload opens the same page.
+  if (!cover) history.replaceState(null, "", `#${address}`);
+  renderBrowser();
 });
 
-// An address opened in a tab of its own comes here in the fragment.
+// The page the frame shows sets off for another: the bar says so until it
+// has arrived.
+function watchFrame() {
+  let doc;
+  try {
+    doc = $("page").contentDocument;
+  } catch {
+    return;
+  }
+  if (!doc) return;
+  doc.addEventListener("click", (event) => {
+    if (followsLink(event)) leaving();
+  }, true);
+  doc.addEventListener("submit", () => leaving(), true);
+  // The page on its way out: a step has been taken, and its page is coming.
+  doc.addEventListener("pagehide", () => clearTimeout(stepTimer), true);
+}
+
+// nearest is the place nearest to the cursor, in a direction, that shows the
+// address; null when no place in that direction does.
+function nearest(address, direction) {
+  for (let i = cursor + direction; i >= 0 && i < shown.length; i += direction) {
+    if (shown[i] === address) return i;
+  }
+  return null;
+}
+
+// leaving: the page sets off for another, by a link or a form. A step asked
+// of the history, should one still be waited for, is not what brings it.
+function leaving() {
+  stepping = 0;
+  clearTimeout(stepTimer);
+  fresh = true;
+  setLoading(true);
+}
+
+// followsLink tells whether a click takes the page to another address.
+function followsLink(event) {
+  if (event.defaultPrevented || event.button !== 0) return false;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+  const link = event.target?.closest?.("a[href]");
+  if (!link || link.hasAttribute("download")) return false;
+  if (link.target && link.target !== "_self") return false;
+  return !/^\s*#/.test(link.getAttribute("href") || "");
+}
+
+// An address opened in a tab of its own, or left in the address of this page,
+// comes here in the fragment.
 const handed = location.hash.slice(1);
 if (/^https?:\/\//i.test(handed)) {
   pending = handed;
@@ -114,21 +262,43 @@ navigator.serviceWorker?.addEventListener("message", (event) => {
   renderBrowser();
 })();
 
-// renderBrowser opens the card once the node runs and the worker is in
-// place. app.js calls it whenever either changes.
+// renderBrowser brings the bar and the frame in line with the page's state.
+// app.js calls it whenever the node changes.
 function renderBrowser() {
-  $("browserGo").disabled = $("browserAddress").disabled = !running || !workerReady;
+  $("browserAddress").disabled = !workerReady || !running;
+  $("browserAddress").value = pageOpen ? shown[cursor] ?? "" : "";
+  $("goHome").disabled = !pageOpen;
+  $("reloadPage").disabled = !pageOpen;
+  $("reloadPage").textContent = loading ? "×" : "↻";
+  $("reloadPage").title = t(loading ? "browser.stop" : "browser.reload");
+  // From the start page, back leads to the page it lies over.
+  $("goBack").disabled = pageOpen ? cursor <= 0 : cursor < 0;
+  $("goForward").disabled = !pageOpen || cursor >= shown.length - 1;
+  $("pageProgress").classList.toggle("active", loading);
+  $("page").hidden = !pageOpen;
+  $("start").hidden = pageOpen;
+
   let notice = "";
   if (!workerReady) notice = t("browser.unsupported") + (workerError ? ` (${workerError})` : "");
   else if (!running) notice = t("browser.stopped");
   $("browserMessage").textContent = notice;
-  $("browserMessage").hidden = !notice;
   if (notice) return;
-  // An address handed over by a tab of its own waited for this moment.
+  // An address handed over by a tab of its own waited for this moment. It is
+  // taken first: showing a page renders the browser again.
   if (pending) {
-    showPage(new URL(pending));
+    const handed = pending;
     pending = "";
+    showPage(new URL(handed));
   }
+}
+
+// setLoading says whether a page is on its way. Should the frame never say
+// it arrived, the bar gives up on its own.
+function setLoading(value) {
+  clearTimeout(loadTimer);
+  loading = value;
+  if (value) loadTimer = setTimeout(() => setLoading(false), 90000);
+  renderBrowser();
 }
 
 // startWorker brings the worker up. A newer version of it takes over from the
@@ -156,8 +326,41 @@ async function startWorker() {
 
 // showPage opens an address of the network in the frame.
 function showPage(url) {
-  $("browserAddress").value = url.href;
+  stepping = 0;
+  fresh = true;
+  cover = false;
+  pageOpen = true;
+  setLoading(true);
   $("page").src = toProxy(url.href);
+}
+
+// showStart lays the start page over the frame. The page in the frame stays
+// where it is, in the history too: back from the start page is that page,
+// back from that the one before.
+function showStart() {
+  if (!pageOpen) return;
+  pageOpen = false;
+  cover = true;
+  history.replaceState(null, "", location.pathname + location.search);
+  renderBrowser();
+}
+
+// uncover takes the start page off the page in the frame.
+function uncover() {
+  cover = false;
+  pageOpen = true;
+  history.replaceState(null, "", `#${shown[cursor]}`);
+  renderBrowser();
+}
+
+// frameAddress is the address of the network the frame shows, if it is one.
+function frameAddress() {
+  try {
+    return fromProxy($("page").contentWindow.location.href);
+  } catch {
+    // A page that is not ours to read.
+    return "";
+  }
 }
 
 // addressURL reads an address as typed: a bare name gets http:// in front.

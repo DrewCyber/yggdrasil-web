@@ -4,7 +4,7 @@
 // another language falls back to the text here.
 window.yggdrasilLocales = window.yggdrasilLocales || {};
 window.yggdrasilLocales.en = {
-  title: "Yggdrasil Web Node",
+  title: "Yggdrasil Web",
 
   status: {
     loading: "loading wasm…",
@@ -78,14 +78,20 @@ window.yggdrasilLocales.en = {
   },
 
   browser: {
-    title: "Yggdrasil Web",
-    go: "Open",
+    navigation: "Page",
+    home: "Start page",
+    back: "Back",
+    forward: "Forward",
+    reload: "Reload",
+    stop: "Stop loading",
+    address: "Address on the network",
     frame: "A page of the network",
-    hint: "Pages open through the node. Scripts inside pages do not run yet.",
     stopped: "Start the node to open pages.",
     unsupported: "Pages cannot be shown here: the browser has no service worker on this page, which needs https or localhost.",
     failed: "The page did not open: {error}",
   },
+
+  close: "Close",
 
   copy: { copy: "Copy", copied: "Copied" },
 

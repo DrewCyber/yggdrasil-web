@@ -52,12 +52,16 @@ function applyLanguage() {
   document.documentElement.lang = lang;
   for (const element of document.querySelectorAll("[data-i18n]")) element.textContent = t(element.dataset.i18n);
   for (const element of document.querySelectorAll("[data-i18n-title]")) element.title = t(element.dataset.i18nTitle);
+  for (const element of document.querySelectorAll("[data-i18n-aria-label]")) {
+    element.setAttribute("aria-label", t(element.dataset.i18nAriaLabel));
+  }
   for (const element of document.querySelectorAll("[data-i18n-html]")) element.innerHTML = t(element.dataset.i18nHtml);
   for (const button of document.querySelectorAll("[data-lang]")) {
     button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
   }
   renderBadge();
   renderNodeToggle();
+  renderNodeButton();
   setPinging();
   renderForward();
   renderForwardCommand();
@@ -110,6 +114,7 @@ class NodeClient {
 
 const client = new NodeClient();
 let lang = chooseLanguage();
+let wasmReady = false;
 let running = false;
 let pinging = false;
 let pollTimer = null;
@@ -133,14 +138,16 @@ client.onevent = (event) => {
   if (event.type === "ping") appendPingLine(event.data);
 };
 // The wasm module is several megabytes: the header shows how much of it has
-// arrived until the node is ready.
+// arrived until the page is ready.
 client.onload = (loaded, total) => setLoadProgress(loaded, total);
 client.onexit = (message) => {
   $("loadBar").hidden = true;
   setBadge(message.error ? "status.exitedWithError" : "status.exited", { error: message.error }, "bad");
   setRunning(false);
   // Nothing can start the node again without reloading the page.
+  wasmReady = false;
   $("nodeToggle").disabled = true;
+  renderNodeButton();
 };
 
 client.ready
@@ -149,7 +156,9 @@ client.ready
     $("version").textContent = `${info.version} · yggdrasil-go ${info.upstream}`;
     $("loadBar").hidden = true;
     setBadge("status.ready", {}, "ok");
+    wasmReady = true;
     $("nodeToggle").disabled = false;
+    renderNodeButton();
     renderPeers(savedPeerRows());
   })
   .catch((err) => {
@@ -157,6 +166,24 @@ client.ready
     setBadge("status.failed", { error: err.message }, "bad");
     appendLog("error", String(err));
   });
+
+// The node's panel lies over the page; the button in the bar brings it out.
+function setNodePanel(open) {
+  $("nodePanel").hidden = !open;
+  $("nodeButton").setAttribute("aria-expanded", String(open));
+}
+
+$("nodeButton").onclick = () => setNodePanel($("nodePanel").hidden);
+$("closeNodePanel").onclick = () => {
+  setNodePanel(false);
+  $("nodeButton").focus();
+};
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || $("nodePanel").hidden) return;
+  setNodePanel(false);
+  $("nodeButton").focus();
+});
 
 // One button does both. At rest it starts the node; while the node runs it
 // stops it.
@@ -322,6 +349,7 @@ function setRunning(value) {
   if (!value) status = null;
   $("nodeToggle").disabled = false;
   renderNodeToggle();
+  renderNodeButton();
   clearInterval(pollTimer);
   if (value) {
     pollTimer = setInterval(refresh, 1000);
@@ -368,6 +396,12 @@ function renderCopyButton() {
 // The node button reads Start while the node is stopped and Stop while it runs.
 function renderNodeToggle() {
   $("nodeToggle").textContent = t(running ? "node.stop" : "node.start");
+}
+
+// The bar's button to the node shows at a glance whether the node runs.
+function renderNodeButton() {
+  $("nodeButton").disabled = !wasmReady;
+  $("nodeButton").querySelector(".dot").classList.toggle("on", running);
 }
 
 function setPinging() {
@@ -507,6 +541,8 @@ function setBadge(key, params = {}, kind = "") {
 function renderBadge() {
   $("wasmStatus").textContent = t(badge.key, badge.params);
   $("wasmStatus").className = `badge ${badge.kind}`;
+  // Once the page is ready, the bar has better things to show.
+  $("wasmStatus").hidden = badge.key === "status.ready";
 }
 
 // setLoadProgress shows how much of the wasm module has arrived. Without a

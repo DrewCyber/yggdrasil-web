@@ -3,134 +3,149 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title data-i18n="title">Yggdrasil Web Node</title>
+  <title data-i18n="title">Yggdrasil Web</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header>
-    <h1 data-i18n="title">Yggdrasil Web Node</h1>
-    <progress id="loadBar" max="100" value="0" aria-hidden="true"></progress>
-    <div class="statusline">
-      <code id="version" class="muted"></code>
-      <span id="wasmStatus" class="badge">loading wasm…</span>
-      <div class="languages">
-        <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
-        <button type="button" data-lang="ru" lang="ru" title="Русский" aria-pressed="false">RU</button>
-      </div>
+  <header class="bar">
+    <span class="brand" data-i18n="title">Yggdrasil Web</span>
+
+    <nav class="navigation" data-i18n-aria-label="browser.navigation">
+      <button type="button" id="goHome" class="quiet" data-i18n-title="browser.home" disabled>⌂</button>
+      <button type="button" id="goBack" class="quiet" data-i18n-title="browser.back" disabled>←</button>
+      <button type="button" id="goForward" class="quiet" data-i18n-title="browser.forward" disabled>→</button>
+      <button type="button" id="reloadPage" class="quiet" data-i18n-title="browser.reload" disabled>↻</button>
+    </nav>
+
+    <form id="browserForm" class="address">
+      <input id="browserAddress" placeholder="http://howto.ygg" spellcheck="false" autocomplete="off"
+             disabled data-i18n-title="browser.address">
+    </form>
+
+    <span id="wasmStatus" class="badge">loading wasm…</span>
+
+    <button type="button" id="nodeButton" class="quiet" aria-expanded="false" disabled>
+      <span class="dot"></span><span data-i18n="node.title">Node</span>
+    </button>
+
+    <div class="languages">
+      <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
+      <button type="button" data-lang="ru" lang="ru" title="Русский" aria-pressed="false">RU</button>
     </div>
   </header>
+  <progress id="loadBar" max="100" value="0" aria-hidden="true"></progress>
+  <div id="pageProgress" class="progress" aria-hidden="true"></div>
 
-  <main>
-    <section class="card">
-      <h2 data-i18n="node.title">Node</h2>
-      <dl class="kv">
-        <dt data-i18n="node.address">Address</dt><dd><code id="address">—</code></dd>
-        <dt data-i18n="node.subnet">Subnet</dt><dd><code id="subnet">—</code></dd>
-        <dt data-i18n="node.publicKey">Public key</dt><dd><code id="publicKey">—</code></dd>
-        <dt data-i18n="node.uptime">Uptime</dt><dd id="uptime">—</dd>
-        <dt data-i18n="node.sessions">Sessions / paths</dt><dd id="counts">—</dd>
-      </dl>
-      <div class="actions">
-        <button id="nodeToggle" disabled>Start</button>
-        <button id="newIdentity" class="danger" data-i18n="node.newIdentity">New identity</button>
+  <div class="stage">
+    <main>
+      <iframe id="page" sandbox="allow-same-origin allow-forms" data-i18n-title="browser.frame" hidden></iframe>
+      <section id="start" class="start">
+        <p id="browserMessage" class="muted"></p>
+      </section>
+    </main>
+
+    <aside id="nodePanel" class="drawer" data-i18n-aria-label="node.title" hidden>
+      <div class="drawerHead">
+        <h2 data-i18n="node.title">Node</h2>
+        <button type="button" id="closeNodePanel" class="quiet" data-i18n-title="close">×</button>
       </div>
-    </section>
 
-    <section class="card">
-      <h2 data-i18n="peers.title">Peers</h2>
-      <form id="peerForm" class="inline">
-        <input id="peerInput" placeholder="ws://127.0.0.1:9001/token" required spellcheck="false">
-        <button data-i18n="peers.add">Add</button>
-      </form>
-      <p class="muted small" data-i18n-html="peers.hint">
-        The browser can only open <code>ws://</code> and <code>wss://</code>. Peers with a self-signed
-        certificate are reachable through a local websocat gateway.
-      </p>
-      <div class="tableWrap">
-        <table id="peerTable">
-          <thead>
-            <tr>
-              <th data-i18n="peers.uri">URI</th>
-              <th data-i18n="peers.state">State</th>
-              <th data-i18n="peers.traffic">RX / TX</th>
-              <th data-i18n="peers.latency">Latency</th>
-              <th data-i18n="peers.uptime">Uptime</th>
-              <th data-i18n="peers.cost">Cost</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </section>
+      <section class="card">
+        <code id="version" class="muted small"></code>
+        <dl class="kv">
+          <dt data-i18n="node.address">Address</dt><dd><code id="address">—</code></dd>
+          <dt data-i18n="node.subnet">Subnet</dt><dd><code id="subnet">—</code></dd>
+          <dt data-i18n="node.publicKey">Public key</dt><dd><code id="publicKey">—</code></dd>
+          <dt data-i18n="node.uptime">Uptime</dt><dd id="uptime">—</dd>
+          <dt data-i18n="node.sessions">Sessions / paths</dt><dd id="counts">—</dd>
+        </dl>
+        <div class="actions">
+          <button id="nodeToggle" disabled>Start</button>
+          <button id="newIdentity" class="danger" data-i18n="node.newIdentity">New identity</button>
+        </div>
+      </section>
 
-    <section class="card">
-      <h2 data-i18n="ping.title">Ping</h2>
-      <form id="pingForm" class="inline">
-        <input id="pingAddress" placeholder="200:…" required spellcheck="false">
-        <input id="pingCount" type="number" min="0" max="100" step="1" value="4"
-               title="Probes to send; 0 keeps pinging until stopped" data-i18n-title="ping.count">
-        <button id="pingToggle" disabled>Ping</button>
-      </form>
-      <p class="muted small" data-i18n="ping.hint">
-        ICMPv6 echo requests sent through the node. The first probe to an address the node has not
-        talked to yet is usually lost while the route to it is found.
-      </p>
-      <pre id="pingOut" class="term" aria-live="polite"></pre>
-    </section>
+      <section class="card">
+        <h2 data-i18n="peers.title">Peers</h2>
+        <form id="peerForm" class="inline">
+          <input id="peerInput" placeholder="ws://127.0.0.1:9001/token" required spellcheck="false">
+          <button data-i18n="peers.add">Add</button>
+        </form>
+        <p class="muted small" data-i18n-html="peers.hint">
+          The browser can only open <code>ws://</code> and <code>wss://</code>. Peers with a self-signed
+          certificate are reachable through a local websocat gateway.
+        </p>
+        <div class="tableWrap">
+          <table id="peerTable">
+            <thead>
+              <tr>
+                <th data-i18n="peers.uri">URI</th>
+                <th data-i18n="peers.state">State</th>
+                <th data-i18n="peers.traffic">RX / TX</th>
+                <th data-i18n="peers.latency">Latency</th>
+                <th data-i18n="peers.uptime">Uptime</th>
+                <th data-i18n="peers.cost">Cost</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
 
-    <section class="card">
-      <h2 data-i18n="forward.title">Forward TCP Port</h2>
-      <form id="forwardForm" class="inline">
-        <label class="field">
-          <span data-i18n="forward.local">Local</span>
-          <input id="forwardLocal" value="127.0.0.1:8081" placeholder="127.0.0.1:8081" spellcheck="false">
-        </label>
-        <label class="field">
-          <span data-i18n="forward.remote">Remote</span>
-          <input id="forwardTarget" placeholder="[200:…]:80" required spellcheck="false">
-        </label>
-        <label class="field">
-          <span data-i18n="forward.helper">Helper</span>
-          <input id="forwardHelper" value="ws://127.0.0.1:9002" placeholder="ws://127.0.0.1:9002" required spellcheck="false">
-        </label>
-        <button id="forwardToggle" disabled>Start</button>
-      </form>
-      <p class="muted small" data-i18n="forward.hint">
-        websocat runs on this computer. It listens on the WebSocket address and on a local port,
-        and hands the node one local client at a time:
-      </p>
-      <div class="command">
-        <pre class="term" id="forwardCommand"></pre>
-        <button type="button" id="copyCommand" data-i18n="copy.copy">Copy</button>
-      </div>
-      <p class="muted small" data-i18n="forward.limits">
-        One client at a time: another that connects meanwhile is refused. A service that speaks
-        before the client does is not reached.
-      </p>
-      <p id="forwardState" class="state" aria-live="polite"></p>
-    </section>
+      <section class="card">
+        <h2 data-i18n="ping.title">Ping</h2>
+        <form id="pingForm" class="inline">
+          <input id="pingAddress" placeholder="200:…" required spellcheck="false">
+          <input id="pingCount" type="number" min="0" max="100" step="1" value="4"
+                 title="Probes to send; 0 keeps pinging until stopped" data-i18n-title="ping.count">
+          <button id="pingToggle" disabled>Ping</button>
+        </form>
+        <p class="muted small" data-i18n="ping.hint">
+          ICMPv6 echo requests sent through the node. The first probe to an address the node has not
+          talked to yet is usually lost while the route to it is found.
+        </p>
+        <pre id="pingOut" class="term" aria-live="polite"></pre>
+      </section>
 
-    <section class="card">
-      <h2 data-i18n="browser.title">Yggdrasil Web</h2>
-      <form id="browserForm" class="inline">
-        <input id="browserAddress" placeholder="http://howto.ygg" spellcheck="false" autocomplete="off" disabled>
-        <button id="browserGo" data-i18n="browser.go" disabled>Open</button>
-      </form>
-      <p class="muted small" data-i18n="browser.hint">
-        Pages open through the node. Scripts inside pages do not run yet.
-      </p>
-      <div class="viewport">
-        <iframe id="page" sandbox="allow-same-origin allow-forms" data-i18n-title="browser.frame"></iframe>
-        <p id="browserMessage" class="muted" hidden></p>
-      </div>
-    </section>
+      <section class="card">
+        <h2 data-i18n="forward.title">Forward TCP Port</h2>
+        <form id="forwardForm" class="inline">
+          <label class="field">
+            <span data-i18n="forward.local">Local</span>
+            <input id="forwardLocal" value="127.0.0.1:8081" placeholder="127.0.0.1:8081" spellcheck="false">
+          </label>
+          <label class="field">
+            <span data-i18n="forward.remote">Remote</span>
+            <input id="forwardTarget" placeholder="[200:…]:80" required spellcheck="false">
+          </label>
+          <label class="field">
+            <span data-i18n="forward.helper">Helper</span>
+            <input id="forwardHelper" value="ws://127.0.0.1:9002" placeholder="ws://127.0.0.1:9002" required spellcheck="false">
+          </label>
+          <button id="forwardToggle" disabled>Start</button>
+        </form>
+        <p class="muted small" data-i18n="forward.hint">
+          websocat runs on this computer. It listens on the WebSocket address and on a local port,
+          and hands the node one local client at a time:
+        </p>
+        <div class="command">
+          <pre class="term" id="forwardCommand"></pre>
+          <button type="button" id="copyCommand" data-i18n="copy.copy">Copy</button>
+        </div>
+        <p class="muted small" data-i18n="forward.limits">
+          One client at a time: another that connects meanwhile is refused. A service that speaks
+          before the client does is not reached.
+        </p>
+        <p id="forwardState" class="state" aria-live="polite"></p>
+      </section>
 
-    <section class="card">
-      <h2 data-i18n="log.title">Log</h2>
-      <pre id="log" class="term"></pre>
-    </section>
-  </main>
+      <section class="card">
+        <h2 data-i18n="log.title">Log</h2>
+        <pre id="log" class="term"></pre>
+      </section>
+    </aside>
+  </div>
 
   <script src="./locales/en.js"></script>
   <script src="./locales/ru.js"></script>
