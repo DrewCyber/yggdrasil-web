@@ -154,13 +154,22 @@ let copiedTimer = null;
 
 // The node's state as the page shows it by colour: off; alone, running with
 // no peer up, which leaves nothing of the network to be reached; or among
-// peers. It is on the dot of the bar's button and on the line of the node's
-// panel, and the start page says so while the node is alone.
+// peers. It is in the page's icon, in the dot of the bar's button and on the
+// line of the node's panel.
 function nodeLight() {
   if (!running && !switching) return "off";
   return status?.peers?.some((peer) => peer.up) ? "up" : "alone";
 }
-let lightShown = ""; // the state the start page was last drawn for
+
+// pageIcon is the page's icon for a state: the tree on a ground of its colour.
+const LIGHTS = { off: "#f85149", alone: "#d29922", up: "#3fb950" };
+const TREE =
+  "M16 28V6M16 18C12 14 10 11 7 8M16 18C20 14 22 11 25 8M16 22l-6 6M16 22l6 6"; // the trunk, two branches, two roots
+const pageIcon = (light) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${LIGHTS[light]}"/><path d="${TREE}" fill="none" stroke="#14161a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  )}`;
+let lightShown = ""; // the state the icon was last drawn for
 
 function renderNodeLight() {
   const light = nodeLight();
@@ -168,10 +177,11 @@ function renderNodeLight() {
   button.querySelector(".dot").className = `dot ${light}`;
   button.title = t(`node.light.${light}`);
   $("nodeState").className = light;
-  // The start page follows the state alone: the dot and the line follow the
-  // language too.
+  // The icon and the start page follow the state alone: the dot and the line
+  // follow the language too.
   if (light === lightShown) return;
   lightShown = light;
+  $("favicon").href = pageIcon(light);
   window.renderBrowser?.();
 }
 
