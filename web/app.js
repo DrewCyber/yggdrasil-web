@@ -263,9 +263,37 @@ $("clearLog").onclick = () => {
 // address of the page shown when it has none of its own yet.
 let pingPrefill = "";
 
+// Three windows come out over the top right of the page: the ping's, the
+// settings' and, in a narrow window, the menu of the bar's other buttons.
+// They lie over the same corner, so one gives way to the next, and a click
+// elsewhere puts them away. For each: what brings it out and in, and where a
+// click does not put it away.
+const CORNER = {
+  pingPopover: { inside: "#pingPopover, #pingButton, .peerPing", set: setPingOpen },
+  settingsPopover: { inside: "#settingsPopover, #settingsButton", set: setSettingsOpen },
+  moreMenu: { inside: "#moreMenu, #moreButton", set: setMenuOpen },
+};
+
+// alone puts away every window of the corner but the one named.
+function alone(id) {
+  for (const [name, { set }] of Object.entries(CORNER)) if (name !== id) set(false);
+}
+
+// The click is heard before it does its work, so that the Ping of a peer's
+// row opens the ping's window anew.
+document.addEventListener(
+  "click",
+  (event) => {
+    for (const [name, { inside, set }] of Object.entries(CORNER)) {
+      if ($(name).hidden) continue;
+      if (!event.target.closest?.(inside)) set(false);
+    }
+  },
+  true,
+);
+
 function setPingOpen(open) {
-  // The two windows lie over the same corner of the page.
-  if (open && !$("settingsPopover").hidden) setSettingsOpen(false);
+  if (open) alone("pingPopover");
   $("pingPopover").hidden = !open;
   $("pingButton").setAttribute("aria-expanded", String(open));
   if (!open) return;
@@ -284,22 +312,10 @@ $("closePing").onclick = () => {
   $("pingButton").focus();
 };
 
-// A click elsewhere puts the window away. It is heard before the click does
-// its work, so that the Ping of a peer's row opens the window anew.
-document.addEventListener(
-  "click",
-  (event) => {
-    if ($("pingPopover").hidden) return;
-    if (event.target.closest?.("#pingPopover, #pingButton, .peerPing")) return;
-    setPingOpen(false);
-  },
-  true,
-);
-
 // The settings are the page's switches, the look and the language. Their
 // window lies under the bar's button for it, where the ping's does too.
 function setSettingsOpen(open) {
-  if (open && !$("pingPopover").hidden) setPingOpen(false);
+  if (open) alone("settingsPopover");
   $("settingsPopover").hidden = !open;
   $("settingsButton").setAttribute("aria-expanded", String(open));
   if (!open) return;
@@ -313,20 +329,48 @@ $("closeSettings").onclick = () => {
   $("settingsButton").focus();
 };
 
-// A click elsewhere puts it away, as the ping's window.
-document.addEventListener(
-  "click",
-  (event) => {
-    if ($("settingsPopover").hidden) return;
-    if (event.target.closest?.("#settingsPopover, #settingsButton")) return;
-    setSettingsOpen(false);
-  },
-  true,
-);
+// In a window as wide as a phone the bar has no room for all of its buttons.
+// It keeps what a browser is used by at every step: home, back, the address,
+// the node and the way to the rest. The rest waits in the menu, a line each,
+// and is back in the bar where there is room for it. The width from which
+// there is room is the one the stylesheet keeps the menu for. The buttons of
+// the menu are marked in the page, in the order of the menu: the first two
+// are the navigation's, the rest have their place after the address.
+const tools = Array.from(document.querySelectorAll(".tool"));
 
-// Escape closes what lies on top.
+function placeTools(inMenu) {
+  if (inMenu) return $("moreMenu").append(...tools);
+  document.querySelector(".navigation").append(...tools.slice(0, 2));
+  $("wasmStatus").before(...tools.slice(2));
+}
+const narrow = window.matchMedia("(max-width: 40rem)");
+narrow.addEventListener("change", () => {
+  setMenuOpen(false);
+  placeTools(narrow.matches);
+});
+placeTools(narrow.matches);
+
+function setMenuOpen(open) {
+  if (open) alone("moreMenu");
+  $("moreMenu").hidden = !open;
+  $("moreButton").setAttribute("aria-expanded", String(open));
+  if (!open) return;
+  // A keyboard starts in the menu, at what can be done.
+  tools.find((tool) => !tool.disabled)?.focus();
+}
+
+$("moreButton").onclick = () => setMenuOpen($("moreMenu").hidden);
+// A choice in the menu ends it.
+$("moreMenu").addEventListener("click", () => setMenuOpen(false));
+
+// Escape closes what lies on top. The menu has no cross of its own: its
+// button in the bar is where the keyboard goes back to.
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
+  if (!$("moreMenu").hidden) {
+    setMenuOpen(false);
+    return $("moreButton").focus();
+  }
   if (!$("pingPopover").hidden) return $("closePing").click();
   if (!$("settingsPopover").hidden) return $("closeSettings").click();
   if (!$("nodePanel").hidden) return $("closeNodePanel").click();

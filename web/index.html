@@ -24,27 +24,27 @@
     <nav class="navigation" data-i18n-aria-label="browser.navigation">
       <button type="button" id="goHome" class="quiet" data-i18n-title="browser.home" disabled>⌂</button>
       <button type="button" id="goBack" class="quiet" data-i18n-title="browser.back" disabled>←</button>
-      <button type="button" id="goForward" class="quiet" data-i18n-title="browser.forward" disabled>→</button>
-      <button type="button" id="reloadPage" class="quiet" data-i18n-title="browser.reload" disabled>↻</button>
+      <button type="button" id="goForward" class="quiet tool" data-i18n-title="browser.forward" disabled>→</button>
+      <button type="button" id="reloadPage" class="quiet tool" data-i18n-title="browser.reload" disabled>↻</button>
     </nav>
 
     <form id="browserForm" class="address">
       <input id="browserAddress" placeholder="http://howto.ygg" spellcheck="false" autocomplete="off"
              disabled data-i18n-title="browser.address">
     </form>
-    <button type="button" id="bookmarkPage" class="quiet star" data-i18n-title="start.add" aria-pressed="false" disabled>☆</button>
-    <button type="button" id="pingButton" class="quiet icon" data-i18n-title="ping.title" aria-expanded="false" disabled>
+    <button type="button" id="bookmarkPage" class="quiet star tool" data-i18n-title="start.add" aria-pressed="false" disabled>☆</button>
+    <button type="button" id="pingButton" class="quiet icon tool" data-i18n-title="ping.title" aria-expanded="false" disabled>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
         <path d="M1 8h3l2.5-5.5 3 11L12 8h3" fill="none" stroke="currentColor" stroke-width="1.6"
               stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     </button>
-    <button type="button" id="logButton" class="quiet icon" data-i18n-title="log.title" aria-expanded="false">
+    <button type="button" id="logButton" class="quiet icon tool" data-i18n-title="log.title" aria-expanded="false">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
         <path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
       </svg>
     </button>
-    <button type="button" id="settingsButton" class="quiet icon" data-i18n-title="settings.title" aria-expanded="false">
+    <button type="button" id="settingsButton" class="quiet icon tool" data-i18n-title="settings.title" aria-expanded="false">
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
         <path d="M2 3h6.6M11.4 3h2.6M10 1v4M2 8h2.6M7.4 8h6.6M6 6v4M2 13h7.6M12.4 13h1.6M11 11v4"
               fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
@@ -56,6 +56,13 @@
     <button type="button" id="nodeButton" class="quiet" aria-expanded="false" disabled>
       <span class="dot"></span><span data-i18n="node.title">Node</span>
     </button>
+    <button type="button" id="moreButton" class="quiet icon" data-i18n-title="browser.more" aria-expanded="false">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <circle cx="8" cy="3" r="1.5" fill="currentColor"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/>
+        <circle cx="8" cy="13" r="1.5" fill="currentColor"/>
+      </svg>
+    </button>
+    <div id="moreMenu" hidden></div>
   </header>
   <progress id="loadBar" max="100" value="0" aria-hidden="true"></progress>
   <div id="pageProgress" class="progress" aria-hidden="true"></div>

@@ -40,6 +40,9 @@ own. Exposing a local service on the node's address is not here yet.
   start page has an address field and the bookmarks as tiles. The pages come
   from an origin of their own, apart from the page and the node's key; see
   below.
+- Fits a screen as wide as a phone. The bar keeps home, back, the address,
+  the node and a menu with the rest of its buttons; the panels take the whole
+  width. A touch on the page puts an open window away.
 - Has the look and the language switched in the settings: a window under the
   bar's button between the log and the node.
 - Speaks English and Russian. The choice is kept in `localStorage`, and

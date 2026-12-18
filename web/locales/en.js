@@ -106,6 +106,7 @@ window.yggdrasilLocales.en = {
     forward: "Forward",
     reload: "Reload",
     stop: "Stop loading",
+    more: "More",
     address: "Address on the network",
     frame: "A page of the network",
     stopped: "Yggdrasil node is stopped: start it to open pages.",

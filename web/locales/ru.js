@@ -106,6 +106,7 @@ window.yggdrasilLocales.ru = {
     forward: "Вперёд",
     reload: "Перезагрузить",
     stop: "Остановить загрузку",
+    more: "Ещё",
     address: "Адрес в сети",
     frame: "Страница из сети",
     stopped: "Нода Yggdrasil остановлена: запустите её, чтобы открывать страницы.",

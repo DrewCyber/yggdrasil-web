@@ -354,17 +354,23 @@ input:focus::placeholder {
   color: var(--warn);
 }
 
-/* The node is stopped: the start page says so, and starts it from here. */
+/* The node is stopped: the start page says so, and starts it from here. In a
+   narrow window the button goes under what is said. */
 .notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   margin-bottom: 1.25rem;
   padding: 0.9rem 1rem;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--card);
+}
+
+.notice > button {
+  flex: none;
 }
 
 .notice p {
@@ -791,5 +797,136 @@ p.state.bad {
 @media (max-width: 46rem) {
   .brand {
     display: none;
+  }
+}
+
+/* The menu of the rest of the bar's buttons, for a window as wide as a phone.
+   In a wider one there is no button to bring it out, and no menu. */
+#moreButton,
+#moreMenu {
+  display: none;
+}
+
+/* A window as wide as a phone has no room for the bar's every button. The
+   bar keeps what a browser is used by at every step: home, back, the
+   address, the node and the way to the rest. The rest waits in the menu
+   under the bar's last button, a line each: the button's picture, and what
+   its title says of it. The page's script carries the buttons there and back
+   (app.js, the tools), by the same width. */
+@media (max-width: 40rem) {
+  .bar {
+    position: relative;
+    z-index: 12;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.35rem 0.5rem;
+  }
+
+  #moreButton {
+    display: inline-flex;
+  }
+
+  /* A button of the menu has no place in the bar until the page's script has
+     carried it to the menu. */
+  :is(.bar, .navigation) > .tool {
+    display: none;
+  }
+
+  /* A button of the bar no smaller than a finger takes. */
+  .navigation button,
+  button.icon,
+  #nodeButton,
+  #moreButton {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0.35rem;
+    justify-content: center;
+  }
+
+  .address {
+    flex: 1 1 6rem;
+    align-self: stretch;
+  }
+
+  /* The node's state is the dot; the word of it waits for room. */
+  #nodeButton > span:not(.dot) {
+    display: none;
+  }
+
+  #nodeButton .dot {
+    margin: 0;
+  }
+
+  /* How much of the module has come is shown by the line under the bar. Of
+     what went wrong the bar says what fits, in a line of its own, under the
+     rest. */
+  #wasmStatus:not(.bad) {
+    display: none;
+  }
+
+  #wasmStatus {
+    order: 1;
+    flex: 1 0 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* A window of the corner goes by a touch elsewhere: on a phone there is no
+     Escape. The page is a frame of another origin, and a touch in it would
+     not be heard here; while a window is out, the touch comes to the page
+     beneath the frame instead, and ends the window. */
+  body:has(#moreMenu:not([hidden]), #pingPopover:not([hidden]), #settingsPopover:not([hidden])) #page {
+    pointer-events: none;
+  }
+
+  #moreMenu {
+    position: absolute;
+    top: 100%;
+    right: 0.5rem;
+    display: block;
+    width: min(15rem, calc(100% - 1rem));
+    margin-top: 0.25rem;
+    padding: 0.35rem;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 0.5rem 1.5rem var(--shadow);
+  }
+
+  /* A line of the menu: the button's picture, and its name. The lines are of
+     one height whatever the picture; each button brings a line height of
+     its own from the bar, which is not kept for the name. */
+  #moreMenu button {
+    display: grid;
+    grid-template-columns: 1.4rem minmax(0, 1fr);
+    align-items: center;
+    justify-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.6rem 0.7rem;
+    border-color: transparent;
+    background: transparent;
+    font-size: 1.05rem;
+    line-height: 1.3;
+    text-align: left;
+    white-space: normal;
+  }
+
+  #moreMenu button:hover:not(:disabled) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+
+  #moreMenu svg {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  /* The button's title, as its name: it says what the button does, and
+     changes with what it does, as the star's and the reload's do. Nothing
+     is said of it to a screen reader, which has the title already. */
+  #moreMenu button::after {
+    content: attr(title) / "";
+    justify-self: start;
   }
 }
