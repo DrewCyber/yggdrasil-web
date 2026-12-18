@@ -1,14 +1,36 @@
+/* The dark look, and the light one: chosen in the node's panel, or the
+   system's. The page's script sets data-theme before the first paint. */
 :root {
   color-scheme: dark;
   --bg: #14161a;
   --card: #1c1f26;
+  --field: #111317;
+  --term: #0e1013;
   --line: #2a2e38;
   --text: #d7dae0;
   --muted: #8a91a0;
   --accent: #4c8dff;
+  --on-accent: #fff;
   --ok: #3fb950;
   --bad: #f85149;
   --warn: #d29922;
+  --shadow: rgb(0 0 0 / 0.45);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --card: #fff;
+  --field: #fff;
+  --term: #f1f3f6;
+  --line: #d8dde4;
+  --text: #1f2328;
+  --muted: #5c6672;
+  --accent: #1f6feb;
+  --ok: #1a7f37;
+  --bad: #cf222e;
+  --warn: #9a6700;
+  --shadow: rgb(31 35 40 / 0.16);
 }
 
 * {
@@ -51,7 +73,7 @@ h2 {
 
 code {
   font: 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  background: #111317;
+  background: var(--field);
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -92,7 +114,7 @@ input {
   padding: 0.4rem 0.8rem;
   border-radius: 6px;
   border: 1px solid var(--line);
-  background: #111317;
+  background: var(--field);
   color: var(--text);
   min-width: 0;
 }
@@ -154,14 +176,15 @@ button.quiet:hover:not(:disabled) {
   align-items: center;
 }
 
-.languages {
+/* A set of small choices of which one holds: the look and the languages. */
+.choices {
   display: flex;
   border: 1px solid var(--line);
   border-radius: 999px;
   overflow: hidden;
 }
 
-.languages button {
+.choices button {
   padding: 0.1rem 0.65rem;
   border: 0;
   border-radius: 0;
@@ -170,9 +193,13 @@ button.quiet:hover:not(:disabled) {
   font-size: 0.85rem;
 }
 
-.languages button[aria-pressed="true"] {
-  background: var(--accent);
+.choices button:hover:not(:disabled) {
   color: var(--text);
+}
+
+.choices button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .badge {
@@ -334,7 +361,7 @@ button.quiet:hover:not(:disabled) {
 
 @keyframes attention {
   50% {
-    box-shadow: 0 0 0 5px rgb(76 141 255 / 0.35);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent);
   }
 }
 
@@ -426,7 +453,7 @@ button.icon {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 8px;
-  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.45);
+  box-shadow: 0 0.5rem 1.5rem var(--shadow);
 }
 
 .popover .drawerHead {
@@ -455,7 +482,7 @@ button.icon {
   padding: 0.75rem 1rem 1rem;
   background: var(--card);
   border-top: 1px solid var(--line);
-  box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 0.45);
+  box-shadow: 0 -0.5rem 1.5rem var(--shadow);
 }
 
 .sheet .drawerHead {
@@ -479,7 +506,7 @@ button.icon {
   overflow: auto;
   background: var(--card);
   border-left: 1px solid var(--line);
-  box-shadow: -0.5rem 0 1.5rem rgb(0 0 0 / 0.45);
+  box-shadow: -0.5rem 0 1.5rem var(--shadow);
   z-index: 10;
 }
 
@@ -665,15 +692,20 @@ button.stop {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
   padding-top: 0.9rem;
   border-top: 1px solid var(--line);
+}
+
+#version {
+  margin-left: auto;
 }
 
 pre.term {
   margin: 0;
   padding: 0.6rem 0.8rem;
-  background: #0e1013;
+  background: var(--term);
   border: 1px solid var(--line);
   border-radius: 6px;
   font: 12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;

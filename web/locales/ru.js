@@ -115,5 +115,10 @@ window.yggdrasilLocales.ru = {
   copy: { copy: "Копировать", copied: "Скопировано" },
 
   units: { ms: "{value} мс" },
+
+
+  theme: { title: "Тема", auto: "Авто", light: "Светлая", dark: "Тёмная" },
+
+  lang: { title: "Язык" },
   log: { title: "Журнал", clear: "Очистить" },
 };

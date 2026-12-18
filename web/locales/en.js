@@ -115,5 +115,10 @@ window.yggdrasilLocales.en = {
   copy: { copy: "Copy", copied: "Copied" },
 
   units: { ms: "{value} ms" },
+
+
+  theme: { title: "Theme", auto: "Auto", light: "Light", dark: "Dark" },
+
+  lang: { title: "Language" },
   log: { title: "Log", clear: "Clear" },
 };

@@ -738,10 +738,13 @@ function notice(status, message) {
 }
 
 function noticePage(message) {
+  // In the look of the page, as it is at the time.
+  const look = getComputedStyle(document.documentElement);
+  const color = (name) => look.getPropertyValue(name).trim() || "inherit";
   return (
     `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width"><title>${escapeHTML(message)}</title></head>` +
-    `<body style="margin:2rem;font:15px/1.5 system-ui,sans-serif;background:#14161a;color:#d7dae0">` +
+    `<body style="margin:2rem;font:15px/1.5 system-ui,sans-serif;background:${color("--bg")};color:${color("--text")}">` +
     `<p>${escapeHTML(message)}</p></body></html>`
   );
 }

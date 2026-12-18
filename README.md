@@ -36,6 +36,9 @@ own. Exposing a local service on the node's address is not here yet.
 - Speaks English and Russian. The switch sits at the foot of the node's
   panel, the choice is kept in `localStorage`, and without one the browser's
   language decides.
+- Has a dark look and a light one, switched next to the languages: either as
+  the system has it, which is followed as it changes, or as chosen. The choice
+  is kept in `localStorage` too.
 
 The WASM module is gzipped and still about 5 MB, so the page shows how much of
 it has arrived while it loads.

@@ -3,7 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <title data-i18n="title">Yggdrasil Web</title>
+  <script>
+    // The look is set before anything is drawn, so that it is not seen to
+    // change. The page's script keeps it from here (app.js, the theme).
+    try {
+      const saved = JSON.parse(localStorage.getItem("yggdrasil-web.theme"));
+      document.documentElement.dataset.theme =
+        saved === "light" || saved === "dark" ? saved : (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    } catch {}
+  </script>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -184,7 +194,12 @@
       </details>
 
       <footer class="drawerFoot">
-        <div class="languages">
+        <div class="choices" data-i18n-aria-label="theme.title">
+          <button type="button" data-theme-choice="auto" aria-pressed="true" data-i18n="theme.auto">Auto</button>
+          <button type="button" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Light</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Dark</button>
+        </div>
+        <div class="choices" data-i18n-aria-label="lang.title">
           <button type="button" data-lang="en" lang="en" title="English" aria-pressed="false">EN</button>
           <button type="button" data-lang="ru" lang="ru" title="Русский" aria-pressed="false">RU</button>
         </div>

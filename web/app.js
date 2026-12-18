@@ -3,8 +3,8 @@
 const $ = (id) => document.getElementById(id);
 const LANGUAGES = ["en", "ru"];
 
-// Identity, peers, bookmarks and the language survive reloads. The private key
-// lives in localStorage, which is not a safe place for a key.
+// Identity, peers, bookmarks, the language and the look survive reloads. The
+// private key lives in localStorage, which is not a safe place for a key.
 const store = {
   get(key, fallback) {
     try {
@@ -31,6 +31,31 @@ function chooseLanguage() {
   if (LANGUAGES.includes(saved)) return saved;
   return navigator.language.toLowerCase().startsWith("ru") ? "ru" : "en";
 }
+
+// The look of the page: as the system has it, or as chosen. The choice is
+// kept, and the system's look is followed as it changes while that is what
+// was chosen. The page's own script in the head sets it before the first
+// paint, from the same place.
+const THEMES = ["auto", "light", "dark"];
+const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+const savedTheme = () => THEMES.find((value) => value === store.get("theme", "")) ?? "auto";
+
+function applyTheme() {
+  const choice = savedTheme();
+  document.documentElement.dataset.theme = choice === "auto" ? (systemDark.matches ? "dark" : "light") : choice;
+  for (const button of document.querySelectorAll("[data-theme-choice]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.themeChoice === choice));
+  }
+}
+
+for (const button of document.querySelectorAll("[data-theme-choice]")) {
+  button.onclick = () => {
+    store.set("theme", button.dataset.themeChoice);
+    applyTheme();
+  };
+}
+systemDark.addEventListener("change", applyTheme);
+applyTheme();
 
 // lookup follows a dotted key such as "peers.add" into a string tree.
 function lookup(strings, key) {
