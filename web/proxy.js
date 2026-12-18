@@ -62,6 +62,11 @@ const URL_ATTRIBUTES = new Set([
   "xml:base",
 ]);
 
+// Pages kept in the bookmarks from one visit to the next.
+const DEFAULT_BOOKMARKS = ["http://howto.ygg/", "http://portal.ygg/", "http://myip.ygg/"];
+const bookmarked = () => store.get("bookmarks", DEFAULT_BOOKMARKS);
+let bookmarksKey = ""; // what the tiles were last built from
+
 let workerReady = false;
 let workerError = "";
 let pending = "";
@@ -86,8 +91,19 @@ let reloading = false;
 $("browserForm").onsubmit = (event) => {
   event.preventDefault();
   const url = addressURL($("browserAddress").value);
-  if (url) showPage(url);
+  if (url) openAddress(url);
 };
+$("startForm").onsubmit = (event) => {
+  event.preventDefault();
+  const url = addressURL($("startAddress").value);
+  if (url) openAddress(url);
+};
+$("startAddress").addEventListener("input", renderStars);
+
+// The star in the bar stands for the page shown; the one on the start page,
+// for the address typed there.
+$("bookmarkPage").onclick = () => toggleBookmark(shown[cursor]);
+$("addBookmark").onclick = () => toggleBookmark(addressURL($("startAddress").value)?.href);
 
 $("goHome").onclick = showStart;
 // The history is one chain for the page and the frame in it, and the page
@@ -262,10 +278,11 @@ navigator.serviceWorker?.addEventListener("message", (event) => {
   renderBrowser();
 })();
 
-// renderBrowser brings the bar and the frame in line with the page's state.
-// app.js calls it whenever the node changes.
+// renderBrowser brings the bar, the frame and the start page in line with the
+// page's state. app.js calls it whenever the node changes.
 function renderBrowser() {
-  $("browserAddress").disabled = !workerReady || !running;
+  $("browserAddress").disabled = !workerReady;
+  $("startAddress").disabled = !workerReady;
   $("browserAddress").value = pageOpen ? shown[cursor] ?? "" : "";
   $("goHome").disabled = !pageOpen;
   $("reloadPage").disabled = !pageOpen;
@@ -277,12 +294,16 @@ function renderBrowser() {
   $("pageProgress").classList.toggle("active", loading);
   $("page").hidden = !pageOpen;
   $("start").hidden = pageOpen;
+  renderStars();
+  renderBookmarks();
 
-  let notice = "";
-  if (!workerReady) notice = t("browser.unsupported") + (workerError ? ` (${workerError})` : "");
-  else if (!running) notice = t("browser.stopped");
-  $("browserMessage").textContent = notice;
-  if (notice) return;
+  // Without the worker no page can be shown. With the node stopped, the start
+  // page says so and starts it; nothing opens until then.
+  const unsupported = workerError ? `${t("browser.unsupported")} (${workerError})` : "";
+  $("browserMessage").textContent = unsupported;
+  $("nodeNotice").hidden = running;
+  $("openAddress").disabled = !running;
+  if (unsupported || !running) return;
   // An address handed over by a tab of its own waited for this moment. It is
   // taken first: showing a page renders the browser again.
   if (pending) {
@@ -322,6 +343,91 @@ async function startWorker() {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   if (!registration.active) throw new Error("the service worker did not start");
+}
+
+// Pages open through the node. With it stopped, the start page is what comes
+// up, and its button that starts the node draws the eye.
+function openAddress(url) {
+  if (running) return showPage(url);
+  if (pageOpen) showStart();
+  pointAtStart();
+}
+
+let attentionTimer = null;
+
+function pointAtStart() {
+  const button = $("startNode");
+  button.classList.remove("attention");
+  void button.offsetWidth; // read, so that the animation starts over
+  button.classList.add("attention");
+  button.focus();
+  clearTimeout(attentionTimer);
+  attentionTimer = setTimeout(() => button.classList.remove("attention"), 1500);
+}
+
+// toggleBookmark puts a page among the bookmarks or takes it out; it says
+// which it did.
+function toggleBookmark(url) {
+  if (!url) return false;
+  // Pages are kept as the browser writes their addresses, so that one is not
+  // kept twice under two spellings.
+  const page = new URL(url).href;
+  const pages = bookmarked();
+  const marked = pages.includes(page);
+  store.set("bookmarks", marked ? pages.filter((kept) => kept !== page) : [...pages, page]);
+  renderStars();
+  renderBookmarks();
+  return !marked;
+}
+
+// renderStars fills the two stars for the pages they stand for.
+function renderStars() {
+  const pages = bookmarked();
+  const shownPage = pageOpen ? shown[cursor] : "";
+  fillStar($("bookmarkPage"), shownPage, pages);
+  $("bookmarkPage").disabled = !shownPage;
+  fillStar($("addBookmark"), addressURL($("startAddress").value)?.href ?? "", pages);
+}
+
+function fillStar(button, page, pages) {
+  const marked = Boolean(page) && pages.includes(page);
+  button.textContent = marked ? "★" : "☆";
+  button.classList.toggle("marked", marked);
+  button.setAttribute("aria-pressed", String(marked));
+  button.title = t(marked ? "start.remove" : "start.add");
+}
+
+// renderBookmarks lays the bookmarks out as tiles, and lets them wait while
+// the node is stopped.
+function renderBookmarks() {
+  const pages = bookmarked();
+  const key = `${lang}\n${pages.join("\n")}`;
+  if (key !== bookmarksKey) {
+    bookmarksKey = key;
+    $("bookmarks").replaceChildren(...pages.map(bookmarkItem));
+    $("bookmarksEmpty").hidden = pages.length > 0;
+  }
+  $("bookmarksBlock").classList.toggle("inert", !running);
+}
+
+function bookmarkItem(url) {
+  const page = new URL(url);
+  const item = document.createElement("li");
+  item.className = "bookmarkItem";
+  item.innerHTML = `
+    <button type="button" class="bookmark">
+      <strong></strong>
+      <span class="muted small"></span>
+    </button>
+    <button type="button" class="bookmarkRemove quiet">×</button>`;
+  item.querySelector("strong").textContent = page.hostname;
+  item.querySelector("span").textContent = url;
+  item.querySelector(".bookmark").onclick = () => openAddress(page);
+  const remove = item.querySelector(".bookmarkRemove");
+  remove.title = t("start.remove");
+  remove.setAttribute("aria-label", t("start.remove"));
+  remove.onclick = () => toggleBookmark(url);
+  return item;
 }
 
 // showPage opens an address of the network in the frame.

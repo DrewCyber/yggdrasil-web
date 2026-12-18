@@ -81,6 +81,17 @@ window.yggdrasilLocales.en = {
     retrying: "websocat is not reachable at {url}; retrying.",
   },
 
+  start: {
+    open: "Open",
+    add: "Add to bookmarks",
+    remove: "Remove the bookmark",
+    bookmarks: "Bookmarks",
+    empty: "No bookmarks yet. Open a page and press the star.",
+    nodeStopped: "The node is stopped.",
+    nodeHint: "Pages of the network open only while it runs.",
+    startNode: "Start the node",
+  },
+
   browser: {
     navigation: "Page",
     home: "Start page",
@@ -90,7 +101,7 @@ window.yggdrasilLocales.en = {
     stop: "Stop loading",
     address: "Address on the network",
     frame: "A page of the network",
-    stopped: "Start the node to open pages.",
+    stopped: "The node is stopped: start it to open pages.",
     unsupported: "Pages cannot be shown here: the browser has no service worker on this page, which needs https or localhost.",
     failed: "The page did not open: {error}",
   },

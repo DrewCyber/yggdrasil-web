@@ -237,6 +237,11 @@ button.quiet:hover:not(:disabled) {
     opacity: 0.5;
     animation: none;
   }
+
+  .attention {
+    animation: none;
+    border-color: var(--accent);
+  }
 }
 
 /* Everything under the bar. Panels and sheets lie over the page. */
@@ -260,12 +265,137 @@ button.quiet:hover:not(:disabled) {
 .start {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-content: center;
+  display: flex;
   padding: 2rem 1rem;
-  text-align: center;
   overflow: auto;
   background: var(--bg);
+}
+
+/* Auto margins centre the column while it fits, and keep its top in reach
+   when it does not. */
+.startInner {
+  width: min(40rem, 100%);
+  margin: auto;
+}
+
+.startInner h1 {
+  margin-bottom: 1.1rem;
+}
+
+.startForm {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1.75rem;
+}
+
+.startForm input {
+  flex: 1;
+  font-size: 1.05rem;
+  padding: 0.55rem 0.9rem;
+}
+
+/* A star that marks a page: filled while the page is in the bookmarks. */
+.star {
+  min-width: 2.2rem;
+  padding: 0.3rem 0.5rem;
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+
+.star.marked {
+  color: var(--warn);
+}
+
+/* The node is stopped: the start page says so, and starts it from here. */
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice strong,
+.notice span {
+  display: block;
+}
+
+.attention {
+  animation: attention 0.45s ease-in-out 3;
+}
+
+@keyframes attention {
+  50% {
+    box-shadow: 0 0 0 5px rgb(76 141 255 / 0.35);
+  }
+}
+
+.bookmarksBlock h2 {
+  margin-top: 0;
+}
+
+/* The bookmarks as tiles; while the node is stopped they wait with it. */
+.bookmarks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.6rem;
+}
+
+.bookmarksBlock.inert .bookmark {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.bookmarkItem {
+  position: relative;
+}
+
+.bookmark {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.85rem 2.3rem 0.85rem 0.9rem;
+  text-align: left;
+  white-space: normal;
+  border-color: var(--line);
+  background: var(--card);
+}
+
+.bookmark strong {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.bookmark span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.bookmarkRemove {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  padding: 0 0.45rem;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  color: var(--muted);
+  border-color: transparent;
+  background: transparent;
+}
+
+.bookmarkRemove:hover {
+  color: var(--text);
 }
 
 /* The node's panel, over the right of the page. */

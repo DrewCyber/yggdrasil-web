@@ -116,6 +116,7 @@ const client = new NodeClient();
 let lang = chooseLanguage();
 let wasmReady = false;
 let running = false;
+let switching = false; // the node is being started or stopped
 let pinging = false;
 let pollTimer = null;
 let status = null;
@@ -146,7 +147,8 @@ client.onexit = (message) => {
   setRunning(false);
   // Nothing can start the node again without reloading the page.
   wasmReady = false;
-  $("nodeToggle").disabled = true;
+  switching = false;
+  renderNodeToggle();
   renderNodeButton();
 };
 
@@ -157,7 +159,7 @@ client.ready
     $("loadBar").hidden = true;
     setBadge("status.ready", {}, "ok");
     wasmReady = true;
-    $("nodeToggle").disabled = false;
+    renderNodeToggle();
     renderNodeButton();
     renderPeers(savedPeerRows());
   })
@@ -186,31 +188,39 @@ document.addEventListener("keydown", (event) => {
 });
 
 // One button does both. At rest it starts the node; while the node runs it
-// stops it.
+// stops it. The start page has one that only starts.
 $("nodeToggle").onclick = () => (running ? stopNode() : startNode());
+$("startNode").onclick = () => (running ? null : startNode());
 
 async function startNode() {
-  $("nodeToggle").disabled = true;
+  switching = true;
+  renderNodeToggle();
   try {
     const identity = await client.call("start", { privateKey: store.get("key", ""), peers: savedPeers() });
     store.set("key", identity.privateKey);
     renderIdentity(identity);
+    status = null;
     setRunning(true);
     await refresh();
   } catch (err) {
     appendLog("error", `start: ${err.message}`);
-    $("nodeToggle").disabled = false;
+  } finally {
+    switching = false;
+    renderNodeToggle();
   }
 }
 
 async function stopNode() {
-  $("nodeToggle").disabled = true;
+  switching = true;
+  renderNodeToggle();
   try {
     await client.call("stop");
   } catch (err) {
     appendLog("error", `stop: ${err.message}`);
+  } finally {
+    switching = false;
+    setRunning(false);
   }
-  setRunning(false);
 }
 
 $("newIdentity").onclick = async () => {
@@ -347,7 +357,6 @@ async function refresh() {
 function setRunning(value) {
   running = value;
   if (!value) status = null;
-  $("nodeToggle").disabled = false;
   renderNodeToggle();
   renderNodeButton();
   clearInterval(pollTimer);
@@ -394,8 +403,12 @@ function renderCopyButton() {
 }
 
 // The node button reads Start while the node is stopped and Stop while it runs;
-// the line beside it says which it is, and for how long.
+// the line beside it says which it is, and for how long. The button on the
+// start page is disabled by the same: nothing starts the node before the wasm
+// is in, or while it is already being started.
 function renderNodeToggle() {
+  $("nodeToggle").disabled = !wasmReady || switching;
+  $("startNode").disabled = !wasmReady || switching;
   $("nodeToggle").textContent = t(running ? "node.stop" : "node.start");
   $("nodeState").textContent = t(running ? "node.running" : "node.stopped");
   $("nodeState").classList.toggle("on", running);

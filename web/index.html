@@ -21,6 +21,7 @@
       <input id="browserAddress" placeholder="http://howto.ygg" spellcheck="false" autocomplete="off"
              disabled data-i18n-title="browser.address">
     </form>
+    <button type="button" id="bookmarkPage" class="quiet star" data-i18n-title="start.add" aria-pressed="false" disabled>☆</button>
 
     <span id="wasmStatus" class="badge">loading wasm…</span>
 
@@ -35,7 +36,33 @@
     <main>
       <iframe id="page" sandbox="allow-same-origin allow-forms" data-i18n-title="browser.frame" hidden></iframe>
       <section id="start" class="start">
-        <p id="browserMessage" class="muted"></p>
+        <div class="startInner">
+          <h1 data-i18n="title">Yggdrasil Web</h1>
+          <p id="browserMessage" class="muted" role="status"></p>
+
+          <div id="nodeNotice" class="notice">
+            <p>
+              <strong data-i18n="start.nodeStopped">The node is stopped.</strong>
+              <span class="muted" data-i18n="start.nodeHint">Pages of the network open only while it runs.</span>
+            </p>
+            <button type="button" id="startNode" data-i18n="start.startNode">Start the node</button>
+          </div>
+
+          <form id="startForm" class="startForm">
+            <input id="startAddress" placeholder="http://howto.ygg" spellcheck="false" autocomplete="off"
+                   data-i18n-title="browser.address">
+            <button type="submit" id="openAddress" data-i18n="start.open">Open</button>
+            <button type="button" id="addBookmark" class="quiet star" data-i18n-title="start.add" aria-pressed="false">☆</button>
+          </form>
+
+          <section id="bookmarksBlock" class="bookmarksBlock">
+            <h2 data-i18n="start.bookmarks">Bookmarks</h2>
+            <ul id="bookmarks" class="bookmarks"></ul>
+            <p id="bookmarksEmpty" class="muted small" data-i18n="start.empty">
+              No bookmarks yet. Open a page and press the star.
+            </p>
+          </section>
+        </div>
       </section>
     </main>
 
