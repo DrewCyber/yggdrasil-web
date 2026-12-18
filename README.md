@@ -173,6 +173,9 @@ What follows from that:
   page, the node or its key is reachable from there.
 - Pages get no web workers and no service worker of their own: a script that
   could register a service worker could take the proxy's origin over.
+- A link in a page to a place beyond the network, as to the clearnet, opens in
+  a tab of the browser's own, with neither an opener nor a referrer, and only
+  as the user clicks it. The frame stays on its page, and opens no tab itself.
 - A page's script can still send its own frame off the network, to an address
   of the clearnet. Such a page is not shown: the frame is put away, and the bar
   says that the page left the network.

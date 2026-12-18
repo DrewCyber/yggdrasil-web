@@ -491,7 +491,8 @@ function expectBridge() {
 // What the bridge and the frame say. Each is heard from its own window alone,
 // and believed only as far as it is harmless to believe a page from the
 // network: the bridge carries requests, which any page could make; the frame
-// says where it is, on the site the node saw it go to, and what it is called.
+// says where it is, on the site the node saw it go to, what it is called, and
+// when a link of it to a place beyond the network was followed.
 window.addEventListener("message", (event) => {
   if (event.origin !== PROXY_ORIGIN) return;
   const message = event.data;
@@ -510,6 +511,7 @@ window.addEventListener("message", (event) => {
   } else if (event.source === $("page").contentWindow && message?.token === TOKEN) {
     if (message.type === "ygg-url") reported(message.url, message);
     else if (message.type === "ygg-title") titled(message.title);
+    else if (message.type === "ygg-open") openOutside(message.url);
   }
 });
 
@@ -831,6 +833,34 @@ function fromProxy(url) {
   return text.startsWith(PROXY_SCOPE.href) ? text.slice(PROXY_SCOPE.href.length) : "";
 }
 
+// onNetwork tells a place on the network by its address, as the runtime of
+// the pages does: the addresses are in 200::/7, and the names end in .ygg.
+const onNetwork = (url) => /^[23][0-9a-f]{2}:|\.ygg$/i.test(url.hostname.replace(/^\[|\]$/g, ""));
+
+// openOutside opens an address beyond the network in a tab of the browser's
+// own, as a link of the page was followed there: the page's runtime says so
+// for a click of the user's. The tab is the browser's affair from the first:
+// it knows neither this page as its opener nor its address as a referrer.
+// Nothing else opens so: not a place the frame shows, nor the proxy's own
+// site, where an address of the network would come to another node page,
+// nor this page's own origin, where the node is. Nor without the user's
+// hand: the browser opens a tab only as the page was just touched, and the
+// touch of a click in the frame is told to this page as well. Without the
+// hand there would be the browser's word that a popup was blocked, and
+// nothing else.
+function openOutside(text) {
+  let target;
+  try {
+    target = new URL(text);
+  } catch {
+    return;
+  }
+  if (!/^https?:$/.test(target.protocol) || onNetwork(target)) return;
+  if (target.origin === location.origin || target.origin === PROXY_ORIGIN) return;
+  if (!navigator.userActivation?.isActive) return;
+  window.open(target.href, "_blank", "noopener,noreferrer");
+}
+
 // rewriteHTML makes a page from the network work under the proxy: its
 // addresses lead through the proxy, and the proxy's runtime sits at its top.
 // Its scripts stay, and run on the proxy's origin, apart from this page. The
@@ -899,13 +929,15 @@ function rewriteCSS(text, base) {
 }
 
 // proxied is an address as the proxy reaches it, left as it is when the
-// proxy reaches nothing there: the page itself, or another scheme.
+// proxy reaches nothing there: the page itself, another scheme, or a place
+// beyond the network, as the clearnet is. Of such a place nothing is asked
+// of the node: a link to it opens in a tab of the browser's own (openOutside).
 function proxied(value, base) {
   const typed = value.trim();
   if (!typed || typed.startsWith("#")) return value;
   try {
     const target = new URL(typed, base);
-    return /^https?:$/.test(target.protocol) ? toProxy(target.href) : value;
+    return /^https?:$/.test(target.protocol) && onNetwork(target) ? toProxy(target.href) : value;
   } catch {
     return value;
   }
