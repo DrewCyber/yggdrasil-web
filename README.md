@@ -186,7 +186,9 @@ What follows from that:
 - An address that is not on the network is refused by the node before anything
   is dialled.
 - The first request to a site the node has not talked to yet waits while the
-  way to it is found.
+  way to it is found: a few seconds as a rule, and up to half a minute for the
+  connection. When the way is not found by then, the page says so, and another
+  try is the answer.
 - A proxied address opened in a tab of its own lands on the node page, which
   opens it in the frame: the proxy's worker sends it there, or its not-found
   page does, where no worker is registered.

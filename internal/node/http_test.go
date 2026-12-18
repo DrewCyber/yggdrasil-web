@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
@@ -126,6 +127,42 @@ func TestFetchResolvesNamesOnTheNetwork(t *testing.T) {
 	if _, err := New(Options{DNS: []string{"127.0.0.1"}}, func(level, line string) {}); !errors.Is(err, errNotOnNetwork) {
 		t.Errorf("a DNS server off the network gave %v, want a refusal", err)
 	}
+}
+
+// TestFetchWayNotFound is what a page says when the way to the server was not
+// found in the time the first packets wait for it, that a second connection
+// is tried before it is said, and that a server which refuses is still said so.
+func TestFetchWayNotFound(t *testing.T) {
+	a, b := linkedPair(t)
+
+	// The node is there and refuses the port: its way is found, and the
+	// refusal is what the answer says.
+	briefly(t, &dialTimeout, 20*time.Second)
+	_, err := a.Fetch(HTTPRequest{URL: "http://" + net.JoinHostPort(b.Address(), freePort(t)) + "/"})
+	if err == nil || errors.Is(err, errNoWay) || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("fetching a port the node refuses gave %v, want a refusal", err)
+	}
+
+	// Nobody is at the address: the way to it is not found in the time the
+	// first packets wait, in either connection tried, and the answer says so,
+	// to be tried again.
+	briefly(t, &dialTimeout, 200*time.Millisecond)
+	from := time.Now()
+	if _, err := a.Fetch(HTTPRequest{URL: "http://[200:261e::1234]/"}); !errors.Is(err, errNoWay) {
+		t.Errorf("fetching an address nobody is at gave %v, want %v", err, errNoWay)
+	}
+	if took := time.Since(from); took < dialStarts*dialTimeout {
+		t.Errorf("the fetch took %s, want no less than the %d connections tried", took, dialStarts)
+	}
+}
+
+// briefly sets a time budget of the node for one test, and puts it back when
+// the test ends.
+func briefly(t *testing.T, budget *time.Duration, value time.Duration) {
+	t.Helper()
+	saved := *budget
+	*budget = value
+	t.Cleanup(func() { *budget = saved })
 }
 
 // TestResolve asks for names as the page's ping does: a name of the network

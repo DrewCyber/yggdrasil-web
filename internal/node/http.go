@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yggdrasil-network/yggdrasil-go/src/address"
 	"golang.org/x/net/dns/dnsmessage"
 )
 
@@ -24,18 +25,23 @@ import (
 var DefaultDNS = []string{"308:62:45:62::", "308:25:40:bd::"}
 
 const (
-	dnsAttempt   = 2 * time.Second  // how long a question waits for its answer
-	dnsTries     = 3                // questions sent to a server before it counts as silent
-	dnsRemember  = 5 * time.Minute  // how long an answer is kept, at most
-	dialTimeout  = 30 * time.Second // the first packets to an address wait for a route to it
+	dnsAttempt   = 2 * time.Second // how long a question waits for its answer
+	dnsTries     = 3               // questions sent to a server before it counts as silent
+	dnsRemember  = 5 * time.Minute // how long an answer is kept, at most
 	fetchTimeout = 60 * time.Second
 	fetchBodyMax = 32 << 20
+	dialStarts   = 2 // connections tried to an address the node has no session with
 )
+
+// dialTimeout is how long the first packets to an address wait for a route to
+// it. A variable for the tests, which make it short.
+var dialTimeout = 15 * time.Second
 
 var (
 	errNotHTTP      = errors.New("only http:// addresses work for now")
 	errNotOnNetwork = errors.New("is not on the Yggdrasil network")
 	errNameUnknown  = errors.New("the network does not know the name")
+	errNoWay        = errors.New("the network did not find the way to the server in time; a first request to a site is sometimes so: try again")
 )
 
 // HTTPRequest is one request to a server on the network.
@@ -133,7 +139,7 @@ func describeFetchError(err error) error {
 		err = urlErr.Err
 	}
 	switch {
-	case errors.Is(err, errNotOnNetwork):
+	case errors.Is(err, errNotOnNetwork), errors.Is(err, errNoWay):
 		return err
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, os.ErrDeadlineExceeded):
 		return errors.New("the server did not answer in time")
@@ -170,16 +176,57 @@ func (n *Node) dialYgg(ctx context.Context, _, address string) (net.Conn, error)
 		return nil, fmt.Errorf("%s %w", host, errNotOnNetwork)
 	}
 	var errs []error
-	for _, ip := range onNetwork {
+	// The router asks for the way to an address as the first packets to it
+	// come, and a new connection brings them anew. A first request to a site
+	// now and then finds no way in the time of one connection and finds it in
+	// the next's, so a start that found none gets another.
+	for range dialStarts {
+		conn, failed := n.dialEach(ctx, onNetwork, port)
+		if conn != nil {
+			return conn, nil
+		}
+		errs = append(errs, failed...)
+		if !n.noWay(onNetwork, failed) {
+			return nil, errors.Join(errs...)
+		}
+	}
+	return nil, errNoWay
+}
+
+// dialEach connects to the first of the addresses that answers, each within
+// dialTimeout, and tells what became of the attempts.
+func (n *Node) dialEach(ctx context.Context, addresses []net.IP, port string) (net.Conn, []error) {
+	var errs []error
+	for _, ip := range addresses {
 		ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 		conn, err := n.stack.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), port))
 		cancel()
 		if err == nil {
-			return conn, nil
+			return conn, errs
 		}
 		errs = append(errs, err)
 	}
-	return nil, errors.Join(errs...)
+	return nil, errs
+}
+
+// noWay reports whether no way to the addresses was found: every attempt to
+// reach them ran out of its time, and no session with the node at any of them
+// began.
+func (n *Node) noWay(addresses []net.IP, errs []error) bool {
+	for _, err := range errs {
+		if !errors.Is(err, context.DeadlineExceeded) {
+			return false
+		}
+	}
+	for _, session := range n.core.GetSessions() {
+		at := address.AddrForKey(session.Key)
+		for _, ip := range addresses {
+			if ip.Equal(net.IP(at[:])) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // Resolve returns the addresses of a name as the network's own DNS servers
