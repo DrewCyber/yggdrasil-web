@@ -112,6 +112,8 @@ let blanking = false; // the frame is being emptied of a page that left the netw
 let left = false; // the page in the frame left the network by its own means
 let pageTitle = ""; // what the page in the frame calls itself
 let frameAddress = ""; // where the page in the frame says it is, by its last word
+let awaiting = false; // a page asked for from the start page has not come yet: the start page stays till then
+let opening = ""; // the address of that page, for the bar while it is on its way
 let arriving = ""; // where a page just come says it is, for the load that is to tell of it
 
 $("browserForm").onsubmit = (event) => {
@@ -182,6 +184,10 @@ $("reloadPage").onclick = () => {
       if (url && url === asked.split("#")[0] && !loading && !fresh) {
         arrive(asked);
         frameAddress = asked;
+      } else {
+        awaiting = false;
+        opening = "";
+        renderBrowser();
       }
     });
   } else {
@@ -239,9 +245,9 @@ function whereFrame() {
   });
 }
 
-// arrive: the frame shows another address, one it loaded or one it went to
-// within its page by its scripts. The address bar and the page's count of the
-// history follow.
+// arrive: the frame has loaded what it was on its way to. Its address is not
+// to be read off it, being on another origin: the request that asked for it
+// said so here before.
 function arrive(address) {
   setLoading(false);
   const direction = Math.sign(stepping);
@@ -253,6 +259,8 @@ function arrive(address) {
     htmlPage = false;
     pageTitle = "";
     frameAddress = "";
+    awaiting = false;
+    opening = "";
     if (direction) {
       // A step to the entry before the first page.
       cursor = -1;
@@ -273,8 +281,24 @@ function arrive(address) {
     renderBrowser();
     return;
   }
+  enter(address);
+}
+
+// enter: the frame shows a page of the network, one it has loaded or one it
+// has only just come to and still loads. The address bar and the page's count
+// of the history follow.
+function enter(address) {
+  const direction = Math.sign(stepping);
   blanking = false;
   left = false;
+  // The page asked for from the start page has come: the start page goes,
+  // and the page in the frame is seen from then on and not before. A start
+  // page asked for meanwhile stays, whatever comes.
+  if (awaiting) {
+    awaiting = false;
+    opening = "";
+    cover = false;
+  }
   // A page without the runtime in it says nothing of its name.
   if (!htmlPage) pageTitle = "";
   if (reloading) {
@@ -375,6 +399,9 @@ function reported(url, change) {
   }
   frameAddress = url;
   if (change.start) arriving = url;
+  // A page asked for from the start page has come as far as its first bytes:
+  // the start page goes, though the page still loads.
+  if (change.start && awaiting) return enter(url);
   // A step of the history is an arrival; a step of a page on its way out is
   // nothing.
   if (!change.start && (stepping || (change.step && !fresh))) return arrive(url);
@@ -484,9 +511,10 @@ window.addEventListener("message", (event) => {
 function renderBrowser() {
   $("browserAddress").disabled = !workerReady;
   $("startAddress").disabled = !workerReady;
-  $("browserAddress").value = pageOpen ? shown[cursor] ?? "" : "";
+  $("browserAddress").value = pageOpen ? shown[cursor] ?? "" : loading ? opening : "";
   $("goHome").disabled = !pageOpen;
-  $("reloadPage").disabled = !pageOpen;
+  // A page on its way from the start page can be stopped there, as any other.
+  $("reloadPage").disabled = !pageOpen && !loading;
   $("reloadPage").textContent = loading ? "×" : "↻";
   $("reloadPage").title = t(loading ? "browser.stop" : "browser.reload");
   // From the start page, back leads to the page it lies over.
@@ -632,8 +660,14 @@ function showPage(url) {
   }
   stepping = 0;
   fresh = true;
-  cover = false;
-  pageOpen = true;
+  // Asked for from the start page, with another page still in the frame: the
+  // start page stays until the page asked for has come. That one is not to
+  // be seen on the way.
+  const fromStart = !pageOpen;
+  cover = fromStart;
+  awaiting = fromStart;
+  opening = fromStart ? url.href : "";
+  pageOpen = !fromStart;
   setLoading(true);
   $("page").src = toProxy(url.href);
 }
@@ -645,6 +679,8 @@ function showStart() {
   if (!pageOpen) return;
   pageOpen = false;
   cover = true;
+  awaiting = false;
+  opening = "";
   history.replaceState(null, "", location.pathname + location.search);
   renderBrowser();
 }
@@ -652,6 +688,8 @@ function showStart() {
 // uncover takes the start page off the page in the frame.
 function uncover() {
   cover = false;
+  awaiting = false;
+  opening = "";
   pageOpen = true;
   history.replaceState(null, "", `#${shown[cursor]}`);
   renderBrowser();
