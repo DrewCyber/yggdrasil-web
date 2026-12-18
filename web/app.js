@@ -3,8 +3,8 @@
 const $ = (id) => document.getElementById(id);
 const LANGUAGES = ["en", "ru"];
 
-// Identity, peers and the language survive reloads. The private key lives in
-// localStorage, which is enough for a spike and not for a release.
+// Identity, peers, bookmarks and the language survive reloads. The private key
+// lives in localStorage, which is not a safe place for a key.
 const store = {
   get(key, fallback) {
     try {
@@ -375,7 +375,7 @@ $("forwardForm").onsubmit = async (event) => {
   }
 };
 
-// The command in the card follows the fields it is built from.
+// The command in the panel follows the fields it is built from.
 for (const id of ["forwardLocal", "forwardHelper"]) {
   $(id).addEventListener("input", renderForwardCommand);
 }

@@ -7,29 +7,34 @@ in place of a TUN device. No install, no privileges; it is a static site.
 
 **Status: work in progress.** The node starts, keeps an identity, peers over WebSocket,
 pings other nodes, forwards a local TCP port to the network through an
-unmodified websocat, and shows pages of the network in the page. Exposing a
-local service on the node's address is not here yet.
+unmodified websocat, and browses the network: pages open in the page itself,
+from a start page with bookmarks. Exposing a local service on the node's
+address is not here yet.
 
 ## What it does
 
 - Runs the router in a Web Worker and gives the page a promise-based API
   (`internal/browser`).
-- Keeps the node key and the peer list in `localStorage`.
+- Keeps the node key, the peer list and the bookmarks in `localStorage`.
 - Peers over `ws://` and `wss://`, the only transports a browser can open. The
   peers are listed in the order they were added, with what the router reports
   for each: state, traffic, latency, uptime and the cost of the link.
-- Pings Yggdrasil addresses with ICMPv6 echo requests, one line per probe and a
-  summary at the end. The first probe to an address the node has not talked to
-  yet usually times out while the route to it is found. Each connected peer
-  shows the Yggdrasil address derived from its key, with a **Ping** button.
+- Pings Yggdrasil addresses, and names, with ICMPv6 echo requests: a name is
+  resolved on the network first. One line comes per probe and a summary at the
+  end. The first probe to an address the node has not talked to yet usually
+  times out while the route to it is found. Each connected peer shows the
+  Yggdrasil address derived from its key, with a **Ping** button that opens
+  the ping's window and starts at once.
 - Forwards a local TCP port to an address on the network through an unmodified
   websocat; see below. It also serves TCP from the node's own address, which
   the native tests cover.
-- Shows pages of the network inside the page, names and all: `howto.ygg`
-  opens in the **Yggdrasil Web** card; see below.
-- Speaks English and Russian. The switch sits in the top right corner, the
-  choice is kept in `localStorage`, and without one the browser's language
-  decides.
+- Browses the network. A page takes the whole page under a bar with the
+  start page, back, forward and reload, the address, a star for the bookmarks,
+  the ping, the log and the node's panel. The start page has an address field
+  and the bookmarks as tiles; see below.
+- Speaks English and Russian. The switch sits at the foot of the node's
+  panel, the choice is kept in `localStorage`, and without one the browser's
+  language decides.
 
 The WASM module is gzipped and still about 5 MB, so the page shows how much of
 it has arrived while it loads.
@@ -41,9 +46,11 @@ make test        # native tests: two nodes linked over WebSocket exchange pings,
 make serve       # builds the site and serves it on http://127.0.0.1:8080
 ```
 
-Open http://127.0.0.1:8080, press **Start** and add a peer with a `ws://` or
-`wss://` address. Once it is up, **Ping** next to it sends four probes to the
-Yggdrasil address the page derives from its key.
+Open http://127.0.0.1:8080 and press **Start the node** on the start page. The
+node is in the panel behind the **Node** button in the bar: add a peer with a
+`ws://` or `wss://` address there. Once it is up, **Ping** next to it sends
+four probes to the Yggdrasil address the page derives from its key, in the
+window that the bar's ping button opens too.
 
 ## Peering from an https page
 
@@ -70,11 +77,11 @@ the `ygg-ws` subprotocol, which yggdrasil-go and Yggdrasil-ng both do.
 ## Forwarding a TCP port
 
 A local program can reach a service on the Yggdrasil network through the node
-with the stock [websocat](https://github.com/vi/websocat), unmodified. Fill in
-the **Forward TCP Port** card: **Local** is the local port for clients,
-**Remote** the `[address]:port` of the service and **Helper** the WebSocket
-address websocat listens on. Start it, then run the websocat command the card
-shows, which a button copies:
+with the stock [websocat](https://github.com/vi/websocat), unmodified. In the
+node's panel, under **More**, fill in **Forward TCP Port**: **Local** is the
+local port for clients, **Remote** the `[address]:port` of the service and
+**Helper** the WebSocket address websocat listens on. Start it, then run the
+websocat command the panel shows, which a button copies:
 
 ```sh
 websocat -b ws-l:127.0.0.1:9002 tcp-l:127.0.0.1:8081
@@ -101,13 +108,16 @@ side closes, and opens the next connection at once. What follows from that:
 
 ## Browsing the network
 
-Pages on the network open in the **Yggdrasil Web** card: type an address such
-as `http://howto.ygg` and the page shows in the frame, its links and forms
-working. Names are resolved on the network itself, by the servers listed in
-`internal/node/http.go` (`DefaultDNS`), and the page is fetched through the
-node.
+Pages on the network open in the page itself: type an address such as
+`http://howto.ygg` on the start page, or open a bookmark, and the page takes
+the page under the bar, its links and forms working. Names are resolved on the
+network itself, by the servers listed in `internal/node/http.go`
+(`DefaultDNS`), and the page is fetched through the node. The bar's buttons go
+back and forward through the pages shown, the start page button returns to the
+start page without losing the page, and the star keeps the page shown among
+the bookmarks.
 
-The card is a proxy with the page as its server. A service worker, `web/sw.js`,
+The frame is a proxy with the page as its server. A service worker, `web/sw.js`,
 answers for every address under `proxy/`: `http://howto.ygg/` is reached as
 `proxy/http://howto.ygg/`, so that the page's own relative addresses work. The
 worker hands each request to a tab with the node page, which sends it through
@@ -123,7 +133,9 @@ the proxy too (`web/proxy.js`). What follows from that:
 - The first request to a site the node has not talked to yet waits while the
   way to it is found.
 - A proxied address opened in a tab of its own lands on the node page, which
-  opens it in the card.
+  opens it in the frame.
+- Nothing opens while the node is stopped: the start page says so and starts
+  it from there.
 
 ## Staying current with upstream
 
@@ -153,7 +165,7 @@ cmd/yggdrasil-web   WASM entry point (GOOS=js GOARCH=wasm)
 internal/node       router + network stack, platform independent
 internal/browser    JS bridge over syscall/js (js/wasm only)
 web/                page, worker and bootstrap
-web/proxy.js        the pages of the network: rewriting, and the card
+web/proxy.js        the pages of the network: rewriting, the bar and the start page
 web/sw.js           service worker that answers for proxy/ addresses
 web/locales/        UI strings by language
 ```
@@ -167,6 +179,8 @@ back to English. Another language is one more file registered in
 ## Limitations
 
 - The private key sits in `localStorage`.
+- The history buttons only know the pages shown since the page was last
+  loaded.
 - Pages from the network show without their scripts, and over `http://` only.
 - Nothing measures yet how long a background tab keeps the node alive.
 - No transit: other nodes cannot dial a browser node, so it only carries its own
