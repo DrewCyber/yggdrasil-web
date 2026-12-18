@@ -16,7 +16,8 @@ own. Exposing a local service on the node's address is not here yet.
 - Runs the router in a Web Worker and gives the page a promise-based API
   (`internal/browser`).
 - Keeps the node key, the peer list and the bookmarks in `localStorage`.
-- Peers over `ws://` and `wss://`, the only transports a browser can open. The
+- Peers over `ws://` and `wss://`, the only transports a browser can open. A
+  public peer, `wss://chatmail.uk/ygg-ws`, is in the list to begin with. The
   peers are listed in the order they were added, with what the router reports
   for each: state, traffic, latency, uptime and the cost of the link.
 - Pings Yggdrasil addresses, and names, with ICMPv6 echo requests: a name is
@@ -56,8 +57,9 @@ is laid out, in the directory of its project. Locally the two are two ports of
 one machine, which is another origin; on GitHub Pages they are two sites.
 
 Open http://127.0.0.1:8080 and press **Start the node** on the start page. The
-node is in the panel behind the **Node** button in the bar: add a peer with a
-`ws://` or `wss://` address there. Once it is up, **Ping** next to it sends
+node is in the panel behind the **Node** button in the bar. The public peer
+`wss://chatmail.uk/ygg-ws` is in its list to begin with; others are added
+there with a `ws://` or `wss://` address. Once a peer is up, **Ping** next to it sends
 four probes to the Yggdrasil address the page derives from its key, in the
 window that the bar's ping button opens too.
 

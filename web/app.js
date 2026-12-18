@@ -22,7 +22,10 @@ const store = {
   },
 };
 
-const savedPeers = () => store.get("peers", []);
+// A peer to begin with, for a browser that has none of its own: a public one,
+// over wss://, which every browser can open.
+const DEFAULT_PEERS = ["wss://chatmail.uk/ygg-ws"];
+const savedPeers = () => store.get("peers", DEFAULT_PEERS);
 const savedPeerRows = () => savedPeers().map((uri) => ({ uri }));
 
 // The page speaks the language chosen last time, else the browser's.

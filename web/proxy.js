@@ -80,8 +80,15 @@ const URL_ATTRIBUTES = new Set([
   "xml:base",
 ]);
 
-// Pages kept in the bookmarks from one visit to the next.
-const DEFAULT_BOOKMARKS = ["http://howto.ygg/", "http://portal.ygg/", "http://myip.ygg/"];
+// Pages kept in the bookmarks from one visit to the next, until the visitor
+// keeps some of their own.
+const DEFAULT_BOOKMARKS = [
+  "http://howto.ygg/",
+  "http://portal.ygg/",
+  "http://catalog.ygg/",
+  "http://atlas.ygg/",
+  "http://myip.ygg/",
+];
 const bookmarked = () => store.get("bookmarks", DEFAULT_BOOKMARKS);
 let bookmarksKey = ""; // what the tiles were last built from
 
