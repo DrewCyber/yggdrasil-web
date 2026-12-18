@@ -229,6 +229,11 @@ button.quiet:hover:not(:disabled) {
   accent-color: var(--accent);
 }
 
+/* A field's hint gives way as the field is pointed at. */
+input:focus::placeholder {
+  color: transparent;
+}
+
 /* A page of the network is on its way: there is no telling how long it
    takes, so something of the page's own keeps moving. */
 .progress {
